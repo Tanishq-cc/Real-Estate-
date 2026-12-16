@@ -1,42 +1,122 @@
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: Arial, sans-serif;
-  background: #f8fafc;
-}
-
-.navbar {
+.hero {
+  min-height: 570px;
+  padding: 90px 7%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 20px 7%;
-  background: white;
-}
-
-.navbar h2 {
-  color: #2563eb;
-}
-
-.nav-links {
-  display: flex;
-  gap: 30px;
-}
-
-.nav-links a {
-  text-decoration: none;
-  color: #334155;
-}
-
-.nav-button {
-  background: #2563eb;
+  background:
+    linear-gradient(90deg, rgba(10,20,35,.9), rgba(10,20,35,.3)),
+    url("https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1600")
+    center/cover;
   color: white;
+}
+
+.hero-content {
+  max-width: 850px;
+}
+
+.tagline {
+  color: #d4a84f;
+  font-weight: bold;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+}
+
+.hero h1 {
+  font-size: 58px;
+  line-height: 1.15;
+  margin-bottom: 20px;
+}
+
+.hero h1 span {
+  color: #d4a84f;
+}
+
+.hero-description {
+  font-size: 17px;
+  line-height: 1.7;
+  margin-bottom: 30px;
+}
+
+.search-box {
+  display: flex;
+  gap: 10px;
+  background: white;
+  padding: 12px;
+  border-radius: 10px;
+  max-width: 750px;
+}
+
+.search-box input,
+.search-box select {
+  flex: 1;
+  min-width: 0;
   border: none;
-  padding: 12px 22px;
+  padding: 12px;
+  outline: none;
+  color: #333;
+}
+
+.search-box button {
+  background: #d4a84f;
+  border: none;
+  padding: 14px 22px;
   border-radius: 6px;
   cursor: pointer;
+  font-weight: bold;
+}
+
+.featured {
+  padding: 75px 7%;
+  text-align: center;
+}
+
+.featured h2 {
+  font-size: 36px;
+  margin-bottom: 40px;
+  color: #172033;
+}
+
+.property-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 25px;
+  text-align: left;
+}
+
+.property-card {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  padding-bottom: 20px;
+  box-shadow: 0 5px 25px rgba(0,0,0,.08);
+}
+
+.property-card img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+}
+
+.property-card h3,
+.property-card p {
+  margin: 15px 18px 0;
+}
+
+.property-card p {
+  color: #777;
+}
+
+@media (max-width: 768px) {
+  .hero h1 {
+    font-size: 38px;
+  }
+
+  .search-box {
+    flex-direction: column;
+  }
+
+  .property-grid {
+    grid-template-columns: 1fr;
+  }
 }
