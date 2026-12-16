@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import { createApp } from "../src/app.js";
+
+const users = new Map();
+const sentMessages = [];
+let currentTime = 1_000_000;
+
+const app = createApp({
+  userStore: {
+    findByEmail(email) {
+      return users.get(email);
+    },
+    findCredentialsByEmail(email) {
+      return users.get(email);
+    },
+    findById(id) {
+      return [...users.values()].find((user) => user.id === id);
+    },
+    create(user) {
+      if (users.has(user.email)) {
+        const error = new Error("Duplicate email");
+        error.code = "ER_DUP_ENTRY";
+        throw error;
+      }
+      users.set(user.email, { ...user, id: users.size + 1 });
+    },
+  },
+  mailer: {
+    async sendMail(message) {
+      sentMessages.push(message);
+    },
+  },
+  otpSecret: "test-secret-with-more-than-thirty-two-characters",
+  sessionSecret: "session-secret-with-more-than-thirty-two-characters",
+  hashPassword: async (password) => `hashed:${password}`,
+  comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
+  now: () => currentTime,
+  makeOtp: () => "123456",
+});
+
+const server = createServer(app);
+let baseUrl;
+
+before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  await new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  });
+});
+
+async function post(path, body) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function get(path, headers = {}) {
+  return fetch(`${baseUrl}${path}`, { headers });
+}
+
+test("signup emails an OTP and only creates an account after successful verification", async () => {
+  const signupResponse = await post("/api/auth/signup", {
+    name: "Test User",
+    email: "Test@example.com",
+    password: "safe-password",
+  });
+
+  assert.equal(signupResponse.status, 202);
+  assert.equal(sentMessages.length, 1);
+  assert.match(sentMessages[0].text, /123456/);
+  assert.equal(users.has("test@example.com"), false);
+
+  const invalidResponse = await post("/api/auth/verify-otp", {
+    email: "test@example.com",
+    otp: "000000",
+  });
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(users.has("test@example.com"), false);
+
+  const verifyResponse = await post("/api/auth/verify-otp", {
+    email: "test@example.com",
+    otp: "123456",
+  });
+  assert.equal(verifyResponse.status, 201);
+  assert.equal(users.get("test@example.com").passwordHash, "hashed:safe-password");
+
+  const invalidLoginResponse = await post("/api/auth/login", {
+    email: "test@example.com",
+    password: "wrong-password",
+  });
+  assert.equal(invalidLoginResponse.status, 401);
+  assert.deepEqual(await invalidLoginResponse.json(), {
+    error: "Invalid email or password.",
+  });
+
+  const loginResponse = await post("/api/auth/login", {
+    email: "TEST@example.com",
+    password: "safe-password",
+    rememberMe: true,
+  });
+  assert.equal(loginResponse.status, 200);
+  assert.match(loginResponse.headers.get("set-cookie"), /HttpOnly/i);
+  const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+
+  const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
+  assert.equal(sessionResponse.status, 200);
+  assert.equal((await sessionResponse.json()).user.email, "test@example.com");
+
+  const logoutResponse = await post("/api/auth/logout", {});
+  assert.equal(logoutResponse.status, 200);
+  assert.match(logoutResponse.headers.get("set-cookie"), /estatehub_session=;/);
+  assert.match(logoutResponse.headers.get("set-cookie"), /Expires=Thu, 01 Jan 1970/i);
+});
+
+test("rejects repeated OTP requests during the resend cooldown", async () => {
+  const signupResponse = await post("/api/auth/signup", {
+    name: "Another User",
+    email: "another@example.com",
+    password: "safe-password",
+  });
+  assert.equal(signupResponse.status, 202);
+
+  const resendResponse = await post("/api/auth/signup", {
+    name: "Another User",
+    email: "another@example.com",
+    password: "safe-password",
+  });
+  assert.equal(resendResponse.status, 429);
+});
+
+test("expires OTPs and removes unverified signup data", async () => {
+  const signupResponse = await post("/api/auth/signup", {
+    name: "Expired User",
+    email: "expired@example.com",
+    password: "safe-password",
+  });
+  assert.equal(signupResponse.status, 202);
+
+  currentTime += 11 * 60 * 1000;
+  const verifyResponse = await post("/api/auth/verify-otp", {
+    email: "expired@example.com",
+    otp: "123456",
+  });
+  assert.equal(verifyResponse.status, 410);
+  assert.equal(users.has("expired@example.com"), false);
+  currentTime = 1_000_000;
+});
+
+test("limits incorrect OTP attempts and invalidates the code", async () => {
+  const signupResponse = await post("/api/auth/signup", {
+    name: "Locked User",
+    email: "locked@example.com",
+    password: "safe-password",
+  });
+  assert.equal(signupResponse.status, 202);
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const invalidResponse = await post("/api/auth/verify-otp", {
+      email: "locked@example.com",
+      otp: "000000",
+    });
+    assert.equal(invalidResponse.status, 400);
+  }
+
+  const lockedResponse = await post("/api/auth/verify-otp", {
+    email: "locked@example.com",
+    otp: "000000",
+  });
+  assert.equal(lockedResponse.status, 429);
+
+  const verifyResponse = await post("/api/auth/verify-otp", {
+    email: "locked@example.com",
+    otp: "123456",
+  });
+  assert.equal(verifyResponse.status, 400);
+});

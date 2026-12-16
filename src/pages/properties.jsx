@@ -1,0 +1,133 @@
+
+import React, { useState } from "react";
+import properties from "../data/properties";
+
+function Properties() {
+  const [search, setSearch] = useState("");
+  const [purpose, setPurpose] = useState("All");
+  const [type, setType] = useState("All");
+
+  const [maxPrice, setMaxPrice] = useState(50000000);
+
+  const filteredProperties = properties.filter((property) => {
+    return (
+      property.location.toLowerCase().includes(search.toLowerCase()) &&
+      (purpose === "All" || property.purpose === purpose) &&
+      (type === "All" || property.type === type) &&
+      property.price <= maxPrice
+    );
+  });
+
+  const formatPrice = (price, purpose) => {
+    if (purpose === "Rent") {
+      return `₹${price.toLocaleString("en-IN")}/month`;
+    }
+
+    return `₹${(price / 10000000).toFixed(2)} Cr`;
+  };
+
+  return (
+    <div className="properties-page">
+
+      <div className="properties-header">
+        <h1>Find Your Perfect Property</h1>
+        <p>Explore the best properties in your favourite location.</p>
+      </div>
+
+      {/* FILTER SECTION */}
+
+      <div className="filters">
+
+        <input
+          type="text"
+          placeholder="Search city..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <select
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value)}
+        >
+          <option value="All">Buy & Rent</option>
+          <option value="Buy">Buy</option>
+          <option value="Rent">Rent</option>
+        </select>
+
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+        >
+          <option value="All">All Types</option>
+          <option value="Villa">Villa</option>
+          <option value="Apartment">Apartment</option>
+          <option value="House">House</option>
+        </select>
+
+        <select
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(Number(e.target.value))}
+        >
+          <option value="50000000">Any Price</option>
+          <option value="10000000">Under 1 Crore</option>
+          <option value="20000000">Under 2 Crore</option>
+          <option value="30000000">Under 3 Crore</option>
+        </select>
+
+      </div>
+
+      {/* PROPERTY LIST */}
+
+      <h2 className="result-heading">
+        Available Properties ({filteredProperties.length})
+      </h2>
+
+      <div className="property-grid">
+
+        {filteredProperties.length > 0 ? (
+          filteredProperties.map((property) => (
+
+            <div className="property-card" key={property.id}>
+
+              <img src={property.image} alt={property.title} />
+
+              <div className="property-info">
+
+                <span className="purpose-tag">
+                  {property.purpose}
+                </span>
+
+                <h3>{property.title}</h3>
+
+                <p>📍 {property.location}</p>
+
+                <h3 className="property-price">
+                  {formatPrice(property.price, property.purpose)}
+                </h3>
+
+                <p>
+                  🛏 {property.bedrooms} Bedrooms |
+                  🛁 {property.bathrooms} Bathrooms
+                </p>
+
+                <p>📐 {property.area} sq.ft.</p>
+
+                <button className="details-btn">
+                  View Details
+                </button>
+
+              </div>
+            </div>
+
+          ))
+        ) : (
+          <p>No properties found. Try changing your filters.</p>
+        )}
+
+      </div>
+
+    </div>
+  );
+}
+
+export default Properties;

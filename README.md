@@ -2,6 +2,22 @@
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
+## Email verification backend
+
+The signup flow sends a six-digit email verification code and creates the account only after the code is verified. The backend stores account records in MySQL, hashes passwords, and authenticates logins with a signed HttpOnly session cookie.
+
+1. Install backend dependencies with `npm install --prefix backend`.
+2. Create a MySQL database (for example, `estatehub`) with `CREATE DATABASE estatehub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`. The backend creates its `users` table on startup; the configured MySQL user needs permission to create tables.
+3. If you have not created `backend/.env`, copy `backend/.env.example` to it. Otherwise add `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD` to the existing file.
+4. Set `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and independent random `OTP_SECRET` and `SESSION_SECRET` values of at least 32 characters. For Gmail, use a Google App Password, not your regular account password.
+5. Start the API with `npm run start:backend`.
+6. In another terminal, start the frontend with `npm start`.
+
+The API defaults to `http://localhost:4000`; set `REACT_APP_API_URL` in the frontend environment if it runs elsewhere. Never commit `backend/.env`.
+For loopback MySQL hosts, the backend permits MySQL's RSA key retrieval for `caching_sha2_password`; remote MySQL connections should use TLS instead.
+
+Run backend tests with `npm --prefix backend test`.
+
 ## Available Scripts
 
 In the project directory, you can run:
