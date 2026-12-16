@@ -18,13 +18,13 @@ function Home() {
           <Link to="/properties">Properties</Link>
           <Link to="/login">Login</Link>
           <Link to="/signup">Sign Up</Link>
-          <a
+          {/* <a
             href="https://real-estate-sigma-navy.vercel.app"
             target="_blank"
             rel="noreferrer"
           >
             Live Website
-          </a>
+          </a> */}
         </div>
         <Link className="nav-button" to="/properties">Get Started</Link>
       </nav>
