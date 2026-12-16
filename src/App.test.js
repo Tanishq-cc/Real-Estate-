@@ -156,6 +156,36 @@ test("logs in using the backend and keeps the session cookie", async () => {
   }
 });
 
+test("shows a clear error when the login API returns a server error", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: false,
+    status: 500,
+    json: async () => {
+      throw new SyntaxError("The string did not match the expected pattern.");
+    },
+  });
+
+  try {
+    window.history.pushState({}, "", "/login");
+    render(<App />);
+
+    fireEvent.change(screen.getByPlaceholderText("Enter your email"), {
+      target: { value: "test@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "safe-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Login service is temporarily unavailable. Please try again later."
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("redirects unauthenticated visitors from the dashboard to login", async () => {
   const originalFetch = global.fetch;
   global.fetch = jest.fn().mockResolvedValue({

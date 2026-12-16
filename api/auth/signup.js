@@ -1,1 +1,1 @@
-module.exports = require("../../_handler.cjs");
+module.exports = require("../_handler.cjs");

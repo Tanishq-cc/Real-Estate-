@@ -25,10 +25,18 @@ function Login() {
         credentials: "include",
         body: JSON.stringify({ email, password, rememberMe }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(result.error || "Could not log in.");
+        throw new Error(
+          result?.error ||
+            (response.status >= 500
+              ? "Login service is temporarily unavailable. Please try again later."
+              : "Could not log in.")
+        );
+      }
+      if (!result) {
+        throw new Error("Login service returned an invalid response. Please try again later.");
       }
 
       navigate("/dashboard", { replace: true });
