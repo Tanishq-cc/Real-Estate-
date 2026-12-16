@@ -42,7 +42,6 @@ export function createApp({
   }
 
   const app = express();
-  const pendingSignups = new Map();
   app.use(cors({ origin: clientOrigin, credentials: true }));
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
@@ -188,7 +187,7 @@ export function createApp({
       return response.status(409).json({ error: "An account with this email already exists." });
     }
 
-    const existing = pendingSignups.get(email);
+    const existing = await userStore.findPendingSignup(email);
     if (existing && existing.expiresAt > now() && existing.resendAt > now()) {
       return response.status(429).json({ error: "Please wait before requesting another code." });
     }
@@ -204,7 +203,7 @@ export function createApp({
       resendAt: now() + RESEND_DELAY_MS,
       attempts: 0,
     };
-    pendingSignups.set(email, pending);
+    await userStore.savePendingSignup(pending);
 
     try {
       await mailer.sendMail({
@@ -214,9 +213,7 @@ export function createApp({
         html: `<p>Hello ${escapeHtml(name)},</p><p>Your EstateHub verification code is <strong>${otp}</strong>.</p><p>It expires in 10 minutes.</p>`,
       });
     } catch (error) {
-      if (pendingSignups.get(email) === pending) {
-        pendingSignups.delete(email);
-      }
+      await userStore.deletePendingSignup(email, pending.otpHash);
       console.error("Could not send signup verification email:", error);
       return response.status(503).json({ error: "Could not send the verification email. Please try again later." });
     }
@@ -229,27 +226,31 @@ export function createApp({
       ? request.body.email.trim().toLowerCase()
       : "";
     const otp = typeof request.body.otp === "string" ? request.body.otp : "";
-    const pending = pendingSignups.get(email);
+    const pending = await userStore.findPendingSignup(email);
 
     if (!pending) {
       return response.status(400).json({ error: "Request a new verification code first." });
     }
     if (pending.expiresAt <= now()) {
-      pendingSignups.delete(email);
+      await userStore.deletePendingSignup(email);
       return response.status(410).json({ error: "The verification code expired. Please request a new one." });
     }
     if (!/^\d{6}$/.test(otp)) {
       return response.status(400).json({ error: "Enter the 6-digit verification code." });
     }
     if (pending.attempts >= MAX_OTP_ATTEMPTS) {
-      pendingSignups.delete(email);
+      await userStore.deletePendingSignup(email);
       return response.status(429).json({ error: "Too many incorrect attempts. Request a new code." });
     }
 
-    pending.attempts += 1;
     if (!timingSafeEqual(hashOtp(otp, otpSecret), pending.otpHash)) {
-      if (pending.attempts >= MAX_OTP_ATTEMPTS) {
-        pendingSignups.delete(email);
+      const attemptsBeforeIncrement = Number(pending.attempts);
+      const updated = await userStore.incrementPendingSignupAttempts(email);
+      if (!updated) {
+        return response.status(400).json({ error: "Request a new verification code first." });
+      }
+      if (attemptsBeforeIncrement + 1 >= MAX_OTP_ATTEMPTS) {
+        await userStore.deletePendingSignup(email, pending.otpHash);
         return response.status(429).json({ error: "Too many incorrect attempts. Request a new code." });
       }
       return response.status(400).json({ error: "That verification code is incorrect." });
@@ -263,13 +264,13 @@ export function createApp({
       });
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
-        pendingSignups.delete(email);
+        await userStore.deletePendingSignup(email, pending.otpHash);
         return response.status(409).json({ error: "An account with this email already exists." });
       }
       throw error;
     }
 
-    pendingSignups.delete(email);
+    await userStore.deletePendingSignup(email, pending.otpHash);
     return response.status(201).json({ message: "Email verified and account created." });
   });
 

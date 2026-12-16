@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Home } from "lucide-react";
+import { apiUrl } from "../api";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -9,11 +10,10 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true;
-    const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:4000";
 
     async function loadUser() {
       try {
-        const response = await fetch(`${apiUrl}/api/auth/me`, {
+        const response = await fetch(apiUrl("/api/auth/me"), {
           credentials: "include",
         });
 
@@ -46,8 +46,7 @@ function Dashboard() {
   const handleLogout = async () => {
     setError("");
     try {
-      const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:4000";
-      const response = await fetch(`${apiUrl}/api/auth/logout`, {
+      const response = await fetch(apiUrl("/api/auth/logout"), {
         method: "POST",
         credentials: "include",
       });

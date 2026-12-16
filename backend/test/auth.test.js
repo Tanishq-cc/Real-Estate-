@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { createApp } from "../src/app.js";
 
 const users = new Map();
+const pendingSignups = new Map();
 const sentMessages = [];
 let currentTime = 1_000_000;
 
@@ -17,6 +18,26 @@ const app = createApp({
     },
     findById(id) {
       return [...users.values()].find((user) => user.id === id);
+    },
+    findPendingSignup(email) {
+      return pendingSignups.get(email);
+    },
+    savePendingSignup(signup) {
+      pendingSignups.set(signup.email, { ...signup });
+    },
+    deletePendingSignup(email, otpHash) {
+      const current = pendingSignups.get(email);
+      if (!otpHash || current?.otpHash.equals(otpHash)) {
+        pendingSignups.delete(email);
+      }
+    },
+    incrementPendingSignupAttempts(email) {
+      const pending = pendingSignups.get(email);
+      if (!pending) {
+        return 0;
+      }
+      pending.attempts += 1;
+      return 1;
     },
     create(user) {
       if (users.has(user.email)) {

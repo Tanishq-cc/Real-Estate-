@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Eye, EyeOff, Home } from "lucide-react";
+import { apiUrl } from "../api";
 
 function Signup() {
   const [showPassword, setShowPassword] = useState(false);
@@ -39,8 +40,7 @@ function Signup() {
   }, [otpSent, resendCountdown]);
 
   const sendVerificationCode = async () => {
-    const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:4000";
-    const response = await fetch(`${apiUrl}/api/auth/signup`, {
+    const response = await fetch(apiUrl("/api/auth/signup"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -76,8 +76,7 @@ function Signup() {
         return;
       }
 
-      const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:4000";
-      const response = await fetch(`${apiUrl}/api/auth/verify-otp`, {
+      const response = await fetch(apiUrl("/api/auth/verify-otp"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

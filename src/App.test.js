@@ -8,6 +8,10 @@ test("renders the home page", () => {
   expect(
     screen.getByRole("heading", { name: /find a place/i })
   ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Live Website" })).toHaveAttribute(
+    "href",
+    "https://real-estate-sigma-navy.vercel.app"
+  );
 });
 
 test("renders the properties page", () => {

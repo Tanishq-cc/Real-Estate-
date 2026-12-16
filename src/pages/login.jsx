@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Home } from "lucide-react";
+import { apiUrl } from "../api";
 
 function Login() {
   const navigate = useNavigate();
@@ -18,8 +19,7 @@ function Login() {
     setSuccess("");
 
     try {
-      const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:4000";
-      const response = await fetch(`${apiUrl}/api/auth/login`, {
+      const response = await fetch(apiUrl("/api/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
