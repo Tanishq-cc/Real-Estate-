@@ -33,12 +33,16 @@ body {
 }
 
 .nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #2563eb;
   color: white;
   border: none;
   padding: 12px 22px;
   border-radius: 6px;
   cursor: pointer;
+  text-decoration: none;
 }
 
 
@@ -609,5 +613,284 @@ body {
   .dashboard-card {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.navbar {
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.nav-links {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px clamp(14px, 2vw, 30px);
+}
+
+.nav-links a {
+  padding: 8px 0;
+}
+
+.hero {
+  min-height: 580px;
+  padding: clamp(48px, 8vw, 80px) 7%;
+}
+
+.hero h1 {
+  font-size: clamp(38px, 6vw, 62px);
+}
+
+.search-box {
+  width: 100%;
+}
+
+.search-box > div {
+  min-width: 0;
+}
+
+.featured,
+.properties-page {
+  width: min(100%, 1680px);
+  margin: 0 auto;
+  padding-right: clamp(20px, 7%, 112px);
+  padding-left: clamp(20px, 7%, 112px);
+}
+
+.property-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.auth-image {
+  width: 42%;
+  padding: clamp(28px, 5vw, 70px);
+}
+
+.auth-form-container {
+  width: 58%;
+  padding: clamp(28px, 5vw, 60px);
+}
+
+.auth-overlay h1 {
+  font-size: clamp(32px, 4vw, 45px);
+}
+
+.auth-form {
+  min-width: 0;
+}
+
+.auth-form input,
+.filters input,
+.filters select,
+.search-box input,
+.search-box select {
+  min-width: 0;
+}
+
+.dashboard-nav {
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.dashboard-nav-actions {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+button,
+.nav-button,
+.details-btn {
+  min-height: 44px;
+}
+
+:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .property-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    justify-content: center;
+    padding: 16px 5%;
+  }
+
+  .navbar h2 {
+    margin-right: auto;
+  }
+
+  .nav-links {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .hero {
+    min-height: 0;
+    padding: 64px 6%;
+  }
+
+  .hero-content {
+    width: 100%;
+  }
+
+  .property-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .auth-image {
+    display: none;
+  }
+
+  .auth-form-container {
+    width: 100%;
+    min-height: 100vh;
+    padding: 36px 6%;
+  }
+}
+
+@media (max-width: 560px) {
+  .navbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 20px;
+    gap: 12px;
+  }
+
+  .navbar h2 {
+    min-width: 0;
+    font-size: 21px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .navbar > .nav-button {
+    padding: 10px 14px;
+    white-space: nowrap;
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .nav-links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    order: initial;
+    justify-content: flex-start;
+    gap: 4px 16px;
+  }
+
+  .nav-links a {
+    font-size: 14px;
+  }
+
+  .hero {
+    padding: 52px 20px;
+  }
+
+  .hero h1 {
+    font-size: clamp(36px, 10vw, 44px);
+  }
+
+  .hero p {
+    font-size: 16px;
+  }
+
+  .search-box {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .search-box > div {
+    padding: 10px 4px;
+  }
+
+  .search-box button {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .featured,
+  .properties-page {
+    padding: 44px 20px;
+  }
+
+  .section-heading h2 {
+    font-size: 27px;
+  }
+
+  .property-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .property-card img {
+    height: clamp(190px, 58vw, 250px);
+  }
+
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+    margin-bottom: 30px;
+  }
+
+  .properties-header {
+    margin-bottom: 28px;
+  }
+
+  .properties-header h1 {
+    font-size: clamp(27px, 8vw, 34px);
+  }
+
+  .auth-form-container {
+    padding: 32px 22px;
+  }
+
+  .auth-logo {
+    margin-bottom: 30px;
+  }
+
+  .auth-options {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .dashboard-nav {
+    padding: 16px 20px;
+  }
+
+  .dashboard-nav-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .dashboard-content {
+    width: calc(100% - 40px);
+    padding: 40px 0;
+  }
+
+  .dashboard-card {
+    padding: 24px 20px;
   }
 }
