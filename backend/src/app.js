@@ -16,6 +16,13 @@ function hashOtp(otp, secret) {
   return createHmac("sha256", secret).update(otp).digest();
 }
 
+function passwordsMatch(input, expected) {
+  const inputBuffer = Buffer.from(input);
+  const expectedBuffer = Buffer.from(expected);
+  return inputBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(inputBuffer, expectedBuffer);
+}
+
 function escapeHtml(value) {
   return value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -31,13 +38,17 @@ export function createApp({
   mailer,
   otpSecret,
   sessionSecret,
+  adminEmail,
+  adminPassword,
+  propertyStore,
   hashPassword,
   comparePassword,
   clientOrigin = "http://localhost:3000",
   now = Date.now,
   makeOtp = () => String(randomInt(0, 1_000_000)).padStart(6, "0"),
 }) {
-  if (!userStore || !mailer || !otpSecret || !sessionSecret || !hashPassword || !comparePassword) {
+  if (!userStore || !mailer || !otpSecret || !sessionSecret || !adminEmail || !adminPassword ||
+      !propertyStore || !hashPassword || !comparePassword) {
     throw new Error("Missing required authentication service dependencies.");
   }
 
@@ -96,6 +107,41 @@ export function createApp({
       return response.status(400).json({ error: "Enter a valid email and password." });
     }
 
+    const isAdmin = email === adminEmail.trim().toLowerCase();
+    if (isAdmin) {
+      if (!passwordsMatch(password, adminPassword)) {
+        return response.status(401).json({ error: "Invalid email or password." });
+      }
+
+      const rememberMe = request.body.rememberMe === true;
+      const sessionDuration = rememberMe
+        ? REMEMBERED_SESSION_DURATION_MS
+        : SESSION_DURATION_MS;
+      const token = jwt.sign(
+        { email, role: "admin" },
+        sessionSecret,
+        {
+          subject: "admin",
+          issuer: "estatehub",
+          expiresIn: Math.floor(sessionDuration / 1000),
+        }
+      );
+      const sessionCookieOptions = rememberMe
+        ? { ...cookieOptions, maxAge: sessionDuration }
+        : cookieOptions;
+
+      response.cookie(SESSION_COOKIE, token, sessionCookieOptions);
+      return response.json({
+        message: "Login successful.",
+        user: {
+          id: "admin",
+          name: "EstateHub Admin",
+          email,
+          role: "admin",
+        },
+      });
+    }
+
     const user = await userStore.findCredentialsByEmail(email);
     if (!user || !(await comparePassword(password, user.passwordHash))) {
       return response.status(401).json({ error: "Invalid email or password." });
@@ -106,7 +152,7 @@ export function createApp({
       ? REMEMBERED_SESSION_DURATION_MS
       : SESSION_DURATION_MS;
     const token = jwt.sign(
-      { email: user.email },
+      { email: user.email, role: "user" },
       sessionSecret,
       {
         subject: String(user.id),
@@ -121,7 +167,7 @@ export function createApp({
     response.cookie(SESSION_COOKIE, token, sessionCookieOptions);
     return response.json({
       message: "Login successful.",
-      user: { id: user.id, name: user.name, email: user.email },
+      user: { id: user.id, name: user.name, email: user.email, role: "user" },
     });
   });
 
@@ -138,13 +184,32 @@ export function createApp({
         throw new jwt.JsonWebTokenError("Invalid session subject.");
       }
 
+      if (session.role === "admin" && userId === "admin" &&
+          session.email === adminEmail.trim().toLowerCase()) {
+        return response.json({
+          user: {
+            id: "admin",
+            name: "EstateHub Admin",
+            email: session.email,
+            role: "admin",
+          },
+        });
+      }
+
       const user = await userStore.findById(userId);
       if (!user) {
         response.clearCookie(SESSION_COOKIE, cookieOptions);
         return response.status(401).json({ error: "Authentication required." });
       }
 
-      return response.json({ user });
+      return response.json({
+        user: {
+          ...user,
+          role: session.role === "admin" && user.email === adminEmail.trim().toLowerCase()
+            ? "admin"
+            : "user",
+        },
+      });
     } catch (error) {
       if (!(error instanceof jwt.JsonWebTokenError)) {
         throw error;
@@ -157,6 +222,49 @@ export function createApp({
   app.post("/api/auth/logout", (_request, response) => {
     response.clearCookie(SESSION_COOKIE, cookieOptions);
     return response.json({ message: "Logged out." });
+  });
+
+  app.get("/api/properties", async (_request, response) => {
+    return response.json({ properties: await propertyStore.list() });
+  });
+
+  async function requireAdmin(request, response, next) {
+    const token = request.cookies[SESSION_COOKIE];
+    if (!token) {
+      return response.status(401).json({ error: "Admin authentication required." });
+    }
+    try {
+      const session = jwt.verify(token, sessionSecret, { issuer: "estatehub" });
+      if (session.role !== "admin" ||
+          session.email !== adminEmail.trim().toLowerCase()) {
+        return response.status(403).json({ error: "Admin access required." });
+      }
+      next();
+    } catch {
+      return response.status(401).json({ error: "Admin authentication required." });
+    }
+  }
+
+  app.post("/api/admin/properties", requireAdmin, async (request, response) => {
+    const property = request.body;
+    if (!property.title || !property.location || !property.image) {
+      return response.status(400).json({ error: "Title, location, and image are required." });
+    }
+    const saved = {
+      ...property,
+      id: Number(property.id) || Date.now(),
+      price: Number(property.price),
+      bedrooms: Number(property.bedrooms),
+      bathrooms: Number(property.bathrooms),
+      area: Number(property.area),
+    };
+    await propertyStore.save(saved);
+    return response.json({ property: saved });
+  });
+
+  app.delete("/api/admin/properties/:id", requireAdmin, async (request, response) => {
+    await propertyStore.remove(Number(request.params.id));
+    return response.json({ message: "Property deleted." });
   });
 
   app.post("/api/auth/signup", signupLimiter, async (request, response) => {

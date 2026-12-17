@@ -12,10 +12,11 @@ export async function createUserStore(config, providedClient) {
 
   let users;
   let pendingSignups;
+  let db;
 
   try {
     await client.connect();
-    const db = config.database ? client.db(config.database) : client.db();
+    db = config.database ? client.db(config.database) : client.db();
 
     users = db.collection("users");
     pendingSignups = db.collection("pending_signups");
@@ -29,6 +30,7 @@ export async function createUserStore(config, providedClient) {
   }
 
   return {
+    database: db,
     async findByEmail(email) {
       const doc = await users.findOne(
         { email },

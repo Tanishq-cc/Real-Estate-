@@ -58,6 +58,13 @@ const app = createApp({
   },
   otpSecret: "test-secret-with-more-than-thirty-two-characters",
   sessionSecret: "session-secret-with-more-than-thirty-two-characters",
+  adminEmail: "admin@example.com",
+  adminPassword: "admin-password-123",
+  propertyStore: {
+    async list() { return []; },
+    async save() {},
+    async remove() {},
+  },
   hashPassword: async (password) => `hashed:${password}`,
   comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
   now: () => currentTime,
@@ -95,6 +102,31 @@ test("signup emails an OTP and only creates an account after successful verifica
     name: "Test User",
     email: "Test@example.com",
     password: "safe-password",
+  });
+
+  test("logs in the admin with the dedicated admin password", async () => {
+    const wrongResponse = await post("/api/auth/login", {
+      email: "admin@example.com",
+      password: "wrong-admin-password",
+    });
+    assert.equal(wrongResponse.status, 401);
+
+    const loginResponse = await post("/api/auth/login", {
+      email: "ADMIN@example.com",
+      password: "admin-password-123",
+    });
+    assert.equal(loginResponse.status, 200);
+    assert.equal((await loginResponse.json()).user.role, "admin");
+
+    const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+    const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
+    assert.equal(sessionResponse.status, 200);
+    assert.deepEqual((await sessionResponse.json()).user, {
+      id: "admin",
+      name: "EstateHub Admin",
+      email: "admin@example.com",
+      role: "admin",
+    });
   });
 
   assert.equal(signupResponse.status, 202);

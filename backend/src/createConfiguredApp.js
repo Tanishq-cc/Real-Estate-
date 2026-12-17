@@ -16,6 +16,8 @@ export async function createConfiguredApp() {
     "SMTP_PASS",
     "SMTP_FROM",
     "MONGODB_URI",
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD",
   ];
   const missingEnvironment = requiredEnvironment.filter((key) => !process.env[key]);
 
@@ -27,6 +29,9 @@ export async function createConfiguredApp() {
   }
   if (process.env.SESSION_SECRET.length < 32) {
     throw new Error("SESSION_SECRET must be at least 32 characters long.");
+  }
+  if (process.env.ADMIN_PASSWORD.length < 12) {
+    throw new Error("ADMIN_PASSWORD must be at least 12 characters long.");
   }
   if (!/^mongodb(\+srv)?:\/\//.test(process.env.MONGODB_URI)) {
     throw new Error("MONGODB_URI must start with mongodb:// or mongodb+srv://.");
@@ -52,6 +57,24 @@ export async function createConfiguredApp() {
     uri: process.env.MONGODB_URI,
     database: process.env.MONGODB_DATABASE || undefined,
   });
+  const propertyStore = {
+    async list() {
+      const db = userStore.database;
+      return db.collection("properties").find({}).sort({ id: 1 }).toArray();
+    },
+    async save(property) {
+      const db = userStore.database;
+      await db.collection("properties").updateOne(
+        { id: property.id },
+        { $set: property },
+        { upsert: true }
+      );
+    },
+    async remove(id) {
+      const db = userStore.database;
+      await db.collection("properties").deleteOne({ id });
+    },
+  };
 
   return {
     app: createApp({
@@ -63,6 +86,9 @@ export async function createConfiguredApp() {
       },
       otpSecret: process.env.OTP_SECRET,
       sessionSecret: process.env.SESSION_SECRET,
+      adminEmail: process.env.ADMIN_EMAIL,
+      adminPassword: process.env.ADMIN_PASSWORD,
+      propertyStore,
       hashPassword: (password) => bcrypt.hash(password, 12),
       comparePassword: (password, passwordHash) => bcrypt.compare(password, passwordHash),
       clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:3000",

@@ -1,12 +1,32 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Home } from "lucide-react";
+import {
+  ArrowRight,
+  Bath,
+  BedDouble,
+  Home,
+  LogOut,
+  MapPin,
+  Maximize2,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { apiUrl } from "../api";
+import properties from "../data/properties";
+
+function formatPrice(property) {
+  if (property.purpose === "Rent") {
+    return `₹${property.price.toLocaleString("en-IN")}/month`;
+  }
+  return `₹${(property.price / 10000000).toFixed(2)} Cr`;
+}
 
 function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
+  const featuredProperties = properties.slice(0, 3);
 
   useEffect(() => {
     let active = true;
@@ -69,9 +89,16 @@ function Dashboard() {
           <Home size={26} /> EstateHub
         </Link>
         <div className="dashboard-nav-actions">
-          <Link to="/properties">Explore Properties</Link>
+          {user?.role === "admin" && (
+            <Link className="dashboard-nav-link" to="/admin">
+              <ShieldCheck size={18} /> Admin Panel
+            </Link>
+          )}
+          <Link className="dashboard-nav-link" to="/properties">
+            <Search size={18} /> Explore Properties
+          </Link>
           <button type="button" className="dashboard-logout" onClick={handleLogout}>
-            Log out
+            <LogOut size={17} /> Log out
           </button>
         </div>
       </header>
@@ -79,22 +106,82 @@ function Dashboard() {
       <section className="dashboard-content">
         {error && <p className="auth-message auth-error" role="alert">{error}</p>}
         {!user && !error ? (
-          <p role="status">Loading your dashboard...</p>
+          <div className="dashboard-loading" role="status">
+            <span className="dashboard-loading-spinner" />
+            Loading your dashboard...
+          </div>
         ) : user ? (
           <>
-            <p className="tag">YOUR ESTATEHUB ACCOUNT</p>
-            <h1>Welcome back, {user.name}.</h1>
-            <p className="dashboard-email">{user.email}</p>
-
-            <div className="dashboard-card">
+            <div className="dashboard-welcome">
               <div>
-                <h2>Find your next home</h2>
-                <p>Explore properties selected for your next move.</p>
+                <p className="tag"><Sparkles size={15} /> YOUR ESTATEHUB ACCOUNT</p>
+                <h1>Welcome back, {user.name}.</h1>
+                <p className="dashboard-email">{user.email}</p>
               </div>
-              <Link className="nav-button" to="/properties">
-                Browse properties
-              </Link>
+              <div className="dashboard-profile" aria-label={`Signed in as ${user.name}`}>
+                <span>{user.name.charAt(0).toUpperCase()}</span>
+                <div>
+                  <strong>{user.name}</strong>
+                  <small>EstateHub member</small>
+                </div>
+              </div>
             </div>
+
+            <section className="dashboard-hero">
+              <div className="dashboard-hero-copy">
+                <span className="dashboard-eyebrow"><ShieldCheck size={16} /> Your next move starts here</span>
+                <h2>Find a place that feels like <em>home.</em></h2>
+                <p>Handpicked homes, trusted locations, and a simpler way to discover your perfect property.</p>
+                <Link className="dashboard-hero-button" to="/properties">
+                  Browse all properties <ArrowRight size={18} />
+                </Link>
+              </div>
+              <div className="dashboard-hero-image-wrap">
+                <img
+                  className="dashboard-hero-image"
+                  src={properties[0].image}
+                  alt="Modern luxury home"
+                />
+                <div className="dashboard-hero-badge">
+                  <span>Featured</span>
+                  <strong>Luxury Modern Villa</strong>
+                  <small><MapPin size={14} /> Gurugram</small>
+                </div>
+              </div>
+            </section>
+
+            <section className="dashboard-recommendations">
+              <div className="dashboard-section-heading">
+                <div>
+                  <p className="tag">CURATED FOR YOU</p>
+                  <h2>Homes worth exploring</h2>
+                </div>
+                <Link to="/properties">View all properties <ArrowRight size={17} /></Link>
+              </div>
+
+              <div className="dashboard-property-grid">
+                {featuredProperties.map((property) => (
+                  <article className="dashboard-property-card" key={property.id}>
+                    <div className="dashboard-property-image">
+                      <img src={property.image} alt={property.title} />
+                      <span>{property.purpose}</span>
+                    </div>
+                    <div className="dashboard-property-info">
+                      <p className="dashboard-property-location">
+                        <MapPin size={15} /> {property.location}
+                      </p>
+                      <h3>{property.title}</h3>
+                      <p className="dashboard-property-price">{formatPrice(property)}</p>
+                      <div className="dashboard-property-meta">
+                        <span><BedDouble size={16} /> {property.bedrooms} beds</span>
+                        <span><Bath size={16} /> {property.bathrooms} baths</span>
+                        <span><Maximize2 size={15} /> {property.area} sq.ft.</span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
           </>
         ) : null}
       </section>
