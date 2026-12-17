@@ -17,7 +17,7 @@ const app = createApp({
       return users.get(email);
     },
     findById(id) {
-      return [...users.values()].find((user) => user.id === id);
+      return [...users.values()].find((user) => String(user.id) === String(id));
     },
     findPendingSignup(email) {
       return pendingSignups.get(email);
@@ -42,10 +42,13 @@ const app = createApp({
     create(user) {
       if (users.has(user.email)) {
         const error = new Error("Duplicate email");
-        error.code = "ER_DUP_ENTRY";
+        error.code = 11000;
         throw error;
       }
-      users.set(user.email, { ...user, id: users.size + 1 });
+      users.set(user.email, {
+        ...user,
+        id: "507f1f77bcf86cd799439011",
+      });
     },
   },
   mailer: {

@@ -14,7 +14,7 @@
     "express-rate-limit": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^1.93.0",
-    "mysql2": "^3.15.3",
+    "mongodb": "^7.10.1",
     "nodemailer": "^10.6.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

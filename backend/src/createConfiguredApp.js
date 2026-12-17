@@ -15,10 +15,7 @@ export async function createConfiguredApp() {
     "SMTP_USER",
     "SMTP_PASS",
     "SMTP_FROM",
-    "MYSQL_HOST",
-    "MYSQL_DATABASE",
-    "MYSQL_USER",
-    "MYSQL_PASSWORD",
+    "MONGODB_URI",
   ];
   const missingEnvironment = requiredEnvironment.filter((key) => !process.env[key]);
 
@@ -31,13 +28,13 @@ export async function createConfiguredApp() {
   if (process.env.SESSION_SECRET.length < 32) {
     throw new Error("SESSION_SECRET must be at least 32 characters long.");
   }
+  if (!/^mongodb(\+srv)?:\/\//.test(process.env.MONGODB_URI)) {
+    throw new Error("MONGODB_URI must start with mongodb:// or mongodb+srv://.");
+  }
 
   const smtpPort = Number(process.env.SMTP_PORT || 587);
-  const mysqlPort = Number(process.env.MYSQL_PORT || 3306);
-  for (const [name, value] of [["SMTP_PORT", smtpPort], ["MYSQL_PORT", mysqlPort]]) {
-    if (!Number.isInteger(value) || value < 1 || value > 65535) {
-      throw new Error(`${name} must be a valid TCP port.`);
-    }
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+    throw new Error("SMTP_PORT must be a valid TCP port.");
   }
 
   const mailer = nodemailer.createTransport({
@@ -52,19 +49,8 @@ export async function createConfiguredApp() {
     },
   });
   const userStore = await createUserStore({
-    host: process.env.MYSQL_HOST,
-    port: mysqlPort,
-    database: process.env.MYSQL_DATABASE,
-    user: process.env.MYSQL_USER,
-    password: process.env.MYSQL_PASSWORD,
-    ssl: process.env.MYSQL_SSL === "true"
-      ? {
-          rejectUnauthorized: true,
-          ...(process.env.MYSQL_SSL_CA
-            ? { ca: process.env.MYSQL_SSL_CA.replace(/\\n/g, "\n") }
-            : {}),
-        }
-      : undefined,
+    uri: process.env.MONGODB_URI,
+    database: process.env.MONGODB_DATABASE || undefined,
   });
 
   return {

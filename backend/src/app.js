@@ -133,8 +133,8 @@ export function createApp({
 
     try {
       const session = jwt.verify(token, sessionSecret, { issuer: "estatehub" });
-      const userId = Number(session.sub);
-      if (!Number.isSafeInteger(userId) || userId < 1) {
+      const userId = session.sub;
+      if (typeof userId !== "string" || !userId) {
         throw new jwt.JsonWebTokenError("Invalid session subject.");
       }
 
@@ -263,7 +263,7 @@ export function createApp({
         passwordHash: pending.passwordHash,
       });
     } catch (error) {
-      if (error.code === "ER_DUP_ENTRY") {
+      if (error.code === "ER_DUP_ENTRY" || error.code === 11000) {
         await userStore.deletePendingSignup(email, pending.otpHash);
         return response.status(409).json({ error: "An account with this email already exists." });
       }

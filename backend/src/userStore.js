@@ -1,132 +1,144 @@
-import mysql from "mysql2/promise";
+import { MongoClient, ObjectId } from "mongodb";
 
-export async function createUserStore(
-  config,
-  pool = mysql.createPool({
-    host: config.host,
-    port: config.port,
-    database: config.database,
-    user: config.user,
-    password: config.password,
-    ssl: config.ssl,
-    allowPublicKeyRetrieval: ["localhost", "127.0.0.1", "::1"].includes(
-      config.host.toLowerCase()
-    ),
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-  })
-) {
-  await pool.execute(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      name VARCHAR(100) NOT NULL,
-      email VARCHAR(254) NOT NULL UNIQUE,
-      password_hash VARCHAR(255) NOT NULL,
-      email_verified BOOLEAN NOT NULL DEFAULT TRUE,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  `);
-  await pool.execute(`
-    CREATE TABLE IF NOT EXISTS pending_signups (
-      email VARCHAR(254) NOT NULL PRIMARY KEY,
-      name VARCHAR(100) NOT NULL,
-      password_hash VARCHAR(255) NOT NULL,
-      otp_hash BINARY(32) NOT NULL,
-      expires_at_ms BIGINT UNSIGNED NOT NULL,
-      resend_at_ms BIGINT UNSIGNED NOT NULL,
-      attempts TINYINT UNSIGNED NOT NULL DEFAULT 0
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  `);
+const OBJECT_ID_HEX_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+export async function createUserStore(config, providedClient) {
+  const client =
+    providedClient ||
+    new MongoClient(config.uri, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10000,
+    });
+
+  let users;
+  let pendingSignups;
+
+  try {
+    await client.connect();
+    const db = config.database ? client.db(config.database) : client.db();
+
+    users = db.collection("users");
+    pendingSignups = db.collection("pending_signups");
+
+    await users.createIndex({ email: 1 }, { unique: true });
+  } catch (error) {
+    if (!providedClient) {
+      await client.close().catch(() => {});
+    }
+    throw error;
+  }
 
   return {
     async findByEmail(email) {
-      const [rows] = await pool.execute(
-        "SELECT id, name, email FROM users WHERE email = ?",
-        [email]
+      const doc = await users.findOne(
+        { email },
+        { projection: { name: 1, email: 1 } }
       );
-      return rows[0];
-    },
-    async findCredentialsByEmail(email) {
-      const [rows] = await pool.execute(
-        "SELECT id, name, email, password_hash AS passwordHash FROM users WHERE email = ?",
-        [email]
-      );
-      return rows[0];
-    },
-    async findById(id) {
-      const [rows] = await pool.execute(
-        "SELECT id, name, email FROM users WHERE id = ?",
-        [id]
-      );
-      return rows[0];
-    },
-    async findPendingSignup(email) {
-      const [rows] = await pool.execute(
-        `SELECT email, name, password_hash AS passwordHash,
-          otp_hash AS otpHash, expires_at_ms AS expiresAt,
-          resend_at_ms AS resendAt, attempts
-        FROM pending_signups WHERE email = ?`,
-        [email]
-      );
-      if (!rows[0]) {
+      if (!doc) {
         return undefined;
       }
       return {
-        ...rows[0],
-        otpHash: Buffer.from(rows[0].otpHash),
-        expiresAt: Number(rows[0].expiresAt),
-        resendAt: Number(rows[0].resendAt),
-        attempts: Number(rows[0].attempts),
+        id: doc._id.toString(),
+        name: doc.name,
+        email: doc.email,
+      };
+    },
+    async findCredentialsByEmail(email) {
+      const doc = await users.findOne(
+        { email },
+        { projection: { name: 1, email: 1, passwordHash: 1 } }
+      );
+      if (!doc) {
+        return undefined;
+      }
+      return {
+        id: doc._id.toString(),
+        name: doc.name,
+        email: doc.email,
+        passwordHash: doc.passwordHash,
+      };
+    },
+    async findById(id) {
+      const hexId = id instanceof ObjectId ? id.toString() : id;
+      if (typeof hexId !== "string" || !OBJECT_ID_HEX_PATTERN.test(hexId)) {
+        return undefined;
+      }
+      const doc = await users.findOne(
+        { _id: ObjectId.createFromHexString(hexId) },
+        { projection: { name: 1, email: 1 } }
+      );
+      if (!doc) {
+        return undefined;
+      }
+      return {
+        id: doc._id.toString(),
+        name: doc.name,
+        email: doc.email,
+      };
+    },
+    async findPendingSignup(email) {
+      const doc = await pendingSignups.findOne({ _id: email });
+      if (!doc) {
+        return undefined;
+      }
+      return {
+        email: doc.email,
+        name: doc.name,
+        passwordHash: doc.passwordHash,
+        otpHash: Buffer.from(doc.otpHash, "base64"),
+        expiresAt: Number(doc.expiresAt),
+        resendAt: Number(doc.resendAt),
+        attempts: Number(doc.attempts),
       };
     },
     async savePendingSignup(signup) {
-      return pool.execute(
-        `INSERT INTO pending_signups
-          (email, name, password_hash, otp_hash, expires_at_ms, resend_at_ms, attempts)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          name = VALUES(name),
-          password_hash = VALUES(password_hash),
-          otp_hash = VALUES(otp_hash),
-          expires_at_ms = VALUES(expires_at_ms),
-          resend_at_ms = VALUES(resend_at_ms),
-          attempts = VALUES(attempts)`,
-        [
-          signup.email,
-          signup.name,
-          signup.passwordHash,
-          signup.otpHash,
-          signup.expiresAt,
-          signup.resendAt,
-          signup.attempts,
-        ]
+      const result = await pendingSignups.updateOne(
+        { _id: signup.email },
+        {
+          $set: {
+            email: signup.email,
+            name: signup.name,
+            passwordHash: signup.passwordHash,
+            otpHash: Buffer.from(signup.otpHash).toString("base64"),
+            expiresAt: Number(signup.expiresAt),
+            resendAt: Number(signup.resendAt),
+            attempts: Number(signup.attempts),
+          },
+        },
+        { upsert: true }
       );
+      return [
+        {
+          affectedRows: result.upsertedCount + result.modifiedCount,
+        },
+      ];
     },
     async deletePendingSignup(email, otpHash) {
-      if (otpHash) {
-        return pool.execute(
-          "DELETE FROM pending_signups WHERE email = ? AND otp_hash = ?",
-          [email, otpHash]
-        );
-      }
-      return pool.execute("DELETE FROM pending_signups WHERE email = ?", [email]);
+      const filter = otpHash
+        ? { _id: email, otpHash: Buffer.from(otpHash).toString("base64") }
+        : { _id: email };
+      const result = await pendingSignups.deleteOne(filter);
+      return [{ affectedRows: result.deletedCount }];
     },
     async incrementPendingSignupAttempts(email) {
-      const [result] = await pool.execute(
-        "UPDATE pending_signups SET attempts = attempts + 1 WHERE email = ?",
-        [email]
+      const result = await pendingSignups.updateOne(
+        { _id: email },
+        { $inc: { attempts: 1 } }
       );
-      return result.affectedRows;
+      return result.matchedCount;
     },
     async create(user) {
-      return pool.execute(
-        "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-        [user.name, user.email, user.passwordHash]
-      );
+      const result = await users.insertOne({
+        name: user.name,
+        email: user.email,
+        passwordHash: user.passwordHash,
+        emailVerified: true,
+        createdAt: new Date(),
+      });
+      return [{ insertId: result.insertedId.toString(), affectedRows: 1 }];
     },
     close() {
-      return pool.end();
+      return client.close();
     },
   };
 }

@@ -1,80 +1,80 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ObjectId } from "mongodb";
 import { createUserStore } from "../src/userStore.js";
 
-test("uses parameterized MySQL queries for user lookups and creation", async () => {
-  const queries = [];
-  const users = [];
+test("uses MongoDB collections for user and pending-signup operations", async () => {
+  const users = new Map();
   const pending = new Map();
-  const pool = {
-    async execute(query, values = []) {
-      queries.push({ query, values });
-      if (query.startsWith("SELECT")) {
-        if (query.includes("FROM pending_signups")) {
-          const signup = pending.get(values[0]);
-          return [signup ? [{ ...signup }] : []];
-        }
-        const foundUser = users.find((user) => {
-          if (query.includes("WHERE id = ?")) {
-            return user.id === values[0];
-          }
-          return user.email === values[0];
-        });
-        if (!foundUser) {
-          return [[]];
-        }
-        const row = {
-          id: foundUser.id,
-          name: foundUser.name,
-          email: foundUser.email,
-        };
-        if (query.includes("password_hash AS passwordHash")) {
-          row.passwordHash = foundUser.passwordHash;
-        }
-        return [[row]];
+  const usersCollection = {
+    async createIndex() {},
+    async findOne(filter) {
+      if (filter.email) {
+        return users.get(filter.email);
       }
-      if (query.includes("INSERT INTO pending_signups")) {
-        pending.set(values[0], {
-          email: values[0],
-          name: values[1],
-          passwordHash: values[2],
-          otpHash: values[3],
-          expiresAt: values[4],
-          resendAt: values[5],
-          attempts: values[6],
-        });
-        return [{ affectedRows: 1 }];
-      }
-      if (query.startsWith("UPDATE pending_signups")) {
-        const signup = pending.get(values[0]);
-        if (signup) {
-          signup.attempts += 1;
-          return [{ affectedRows: 1 }];
-        }
-        return [{ affectedRows: 0 }];
-      }
-      if (query.startsWith("DELETE FROM pending_signups")) {
-        const signup = pending.get(values[0]);
-        if (signup && (!values[1] || signup.otpHash.equals(values[1]))) {
-          pending.delete(values[0]);
-          return [{ affectedRows: 1 }];
-        }
-        return [{ affectedRows: 0 }];
-      }
-      if (query.startsWith("INSERT")) {
-        users.push({
-          id: users.length + 1,
-          name: values[0],
-          email: values[1],
-          passwordHash: values[2],
-        });
-        return [{ insertId: users.length }];
-      }
-      return [{}];
+      return [...users.values()].find((user) => user._id.equals(filter._id));
     },
-    async end() {},
+    async insertOne(document) {
+      if (users.has(document.email)) {
+        const error = new Error("Duplicate email");
+        error.code = 11000;
+        throw error;
+      }
+      const inserted = { ...document, _id: new ObjectId() };
+      users.set(document.email, inserted);
+      return { insertedId: inserted._id };
+    },
   };
-  const store = await createUserStore({}, pool);
+  const pendingCollection = {
+    async findOne(filter) {
+      return pending.get(filter._id);
+    },
+    async updateOne(filter, update, options = {}) {
+      let document = pending.get(filter._id);
+      if (!document && options.upsert) {
+        document = { _id: filter._id };
+      }
+      if (!document) {
+        return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 };
+      }
+      if (update.$set) {
+        Object.assign(document, update.$set);
+      }
+      if (update.$inc) {
+        document.attempts += update.$inc.attempts;
+      }
+      pending.set(filter._id, document);
+      return {
+        matchedCount: 1,
+        modifiedCount: 1,
+        upsertedCount: options.upsert && document._id === filter._id ? 1 : 0,
+      };
+    },
+    async deleteOne(filter) {
+      const document = pending.get(filter._id);
+      if (!document || (filter.otpHash && document.otpHash !== filter.otpHash)) {
+        return { deletedCount: 0 };
+      }
+      pending.delete(filter._id);
+      return { deletedCount: 1 };
+    },
+  };
+  const client = {
+    async connect() {},
+    db(database) {
+      assert.equal(database, "estatehub");
+      return {
+        collection(name) {
+          return name === "users" ? usersCollection : pendingCollection;
+        },
+      };
+    },
+    async close() {},
+  };
+  const store = await createUserStore(
+    { database: "estatehub" },
+    client
+  );
 
   await store.create({
     name: "Test User",
@@ -83,18 +83,18 @@ test("uses parameterized MySQL queries for user lookups and creation", async () 
   });
 
   assert.deepEqual(await store.findByEmail("test@example.com"), {
-    id: 1,
+    id: users.get("test@example.com")._id.toString(),
     name: "Test User",
     email: "test@example.com",
   });
   assert.deepEqual(await store.findCredentialsByEmail("test@example.com"), {
-    id: 1,
+    id: users.get("test@example.com")._id.toString(),
     name: "Test User",
     email: "test@example.com",
     passwordHash: "hashed-password",
   });
-  assert.deepEqual(await store.findById(1), {
-    id: 1,
+  assert.deepEqual(await store.findById(users.get("test@example.com")._id), {
+    id: users.get("test@example.com")._id.toString(),
     name: "Test User",
     email: "test@example.com",
   });
@@ -119,7 +119,12 @@ test("uses parameterized MySQL queries for user lookups and creation", async () 
   );
   await store.deletePendingSignup("pending@example.com", otpHash);
   assert.equal(await store.findPendingSignup("pending@example.com"), undefined);
-  assert.ok(queries.every(({ query }) => !query.includes("test@example.com")));
-  assert.ok(queries.some(({ query }) => query.includes("CREATE TABLE IF NOT EXISTS users")));
-  assert.ok(queries.some(({ query }) => query.includes("CREATE TABLE IF NOT EXISTS pending_signups")));
+  await assert.rejects(
+    store.create({
+      name: "Duplicate",
+      email: "test@example.com",
+      passwordHash: "another-password",
+    }),
+    (error) => error.code === 11000
+  );
 });
