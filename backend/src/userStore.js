@@ -31,6 +31,12 @@ export async function createUserStore(config, providedClient) {
 
   return {
     database: db,
+    async listUsers() {
+      return db.collection("users").find(
+        {},
+        { projection: { name: 1, email: 1, createdAt: 1 } }
+      ).sort({ createdAt: -1 }).toArray();
+    },
     async findByEmail(email) {
       const doc = await users.findOne(
         { email },

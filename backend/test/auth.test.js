@@ -60,10 +60,24 @@ const app = createApp({
   sessionSecret: "session-secret-with-more-than-thirty-two-characters",
   adminEmail: "admin@example.com",
   adminPassword: "admin-password-123",
+  brokerEmail: "broker@example.com",
+  brokerPassword: "broker-password-123",
+  brokerProfile: {
+    name: "Test Broker",
+    phone: "+91-1234567890",
+    email: "broker@example.com",
+    license: "Test License",
+    company: "EstateHub",
+  },
   propertyStore: {
     async list() { return []; },
     async save() {},
     async remove() {},
+    async listUsers() { return []; },
+  },
+  reservationStore: {
+    async create() {},
+    async list() { return []; },
   },
   hashPassword: async (password) => `hashed:${password}`,
   comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
@@ -104,31 +118,6 @@ test("signup emails an OTP and only creates an account after successful verifica
     password: "safe-password",
   });
 
-  test("logs in the admin with the dedicated admin password", async () => {
-    const wrongResponse = await post("/api/auth/login", {
-      email: "admin@example.com",
-      password: "wrong-admin-password",
-    });
-    assert.equal(wrongResponse.status, 401);
-
-    const loginResponse = await post("/api/auth/login", {
-      email: "ADMIN@example.com",
-      password: "admin-password-123",
-    });
-    assert.equal(loginResponse.status, 200);
-    assert.equal((await loginResponse.json()).user.role, "admin");
-
-    const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
-    const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
-    assert.equal(sessionResponse.status, 200);
-    assert.deepEqual((await sessionResponse.json()).user, {
-      id: "admin",
-      name: "EstateHub Admin",
-      email: "admin@example.com",
-      role: "admin",
-    });
-  });
-
   assert.equal(signupResponse.status, 202);
   assert.equal(sentMessages.length, 1);
   assert.match(sentMessages[0].text, /123456/);
@@ -138,6 +127,7 @@ test("signup emails an OTP and only creates an account after successful verifica
     email: "test@example.com",
     otp: "000000",
   });
+
   assert.equal(invalidResponse.status, 400);
   assert.equal(users.has("test@example.com"), false);
 
@@ -145,6 +135,7 @@ test("signup emails an OTP and only creates an account after successful verifica
     email: "test@example.com",
     otp: "123456",
   });
+
   assert.equal(verifyResponse.status, 201);
   assert.equal(users.get("test@example.com").passwordHash, "hashed:safe-password");
 
@@ -174,6 +165,59 @@ test("signup emails an OTP and only creates an account after successful verifica
   assert.equal(logoutResponse.status, 200);
   assert.match(logoutResponse.headers.get("set-cookie"), /estatehub_session=;/);
   assert.match(logoutResponse.headers.get("set-cookie"), /Expires=Thu, 01 Jan 1970/i);
+});
+
+test("keeps admin authentication separate from user login", async () => {
+  const userLoginResponse = await post("/api/auth/login", {
+    email: "ADMIN@example.com",
+    password: "admin-password-123",
+  });
+
+  assert.equal(userLoginResponse.status, 401);
+
+  const wrongAdminResponse = await post("/api/admin/login", {
+    email: "admin@example.com",
+    password: "wrong-admin-password",
+  });
+
+  assert.equal(wrongAdminResponse.status, 401);
+
+  const adminLoginResponse = await post("/api/admin/login", {
+    email: "ADMIN@example.com",
+    password: "admin-password-123",
+  });
+  assert.equal(adminLoginResponse.status, 200);
+  assert.equal((await adminLoginResponse.json()).user.role, "admin");
+
+  const cookie = adminLoginResponse.headers.get("set-cookie").split(";")[0];
+  const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
+  assert.equal(sessionResponse.status, 200);
+  assert.deepEqual((await sessionResponse.json()).user, {
+    id: "admin",
+    name: "EstateHub Admin",
+    email: "admin@example.com",
+    role: "admin",
+  });
+});
+
+test("logs in a broker with a dedicated broker account", async () => {
+  const wrongResponse = await post("/api/broker/login", {
+    email: "broker@example.com",
+    password: "wrong-broker-password",
+  });
+  assert.equal(wrongResponse.status, 401);
+
+  const loginResponse = await post("/api/broker/login", {
+    email: "BROKER@example.com",
+    password: "broker-password-123",
+  });
+  assert.equal(loginResponse.status, 200);
+  assert.equal((await loginResponse.json()).user.role, "broker");
+
+  const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+  const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
+  assert.equal(sessionResponse.status, 200);
+  assert.equal((await sessionResponse.json()).user.broker.name, "Test Broker");
 });
 
 test("rejects repeated OTP requests during the resend cooldown", async () => {

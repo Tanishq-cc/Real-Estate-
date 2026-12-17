@@ -40,7 +40,11 @@ export function createApp({
   sessionSecret,
   adminEmail,
   adminPassword,
+  brokerEmail,
+  brokerPassword,
+  brokerProfile,
   propertyStore,
+  reservationStore,
   hashPassword,
   comparePassword,
   clientOrigin = "http://localhost:3000",
@@ -48,13 +52,14 @@ export function createApp({
   makeOtp = () => String(randomInt(0, 1_000_000)).padStart(6, "0"),
 }) {
   if (!userStore || !mailer || !otpSecret || !sessionSecret || !adminEmail || !adminPassword ||
-      !propertyStore || !hashPassword || !comparePassword) {
+      !brokerEmail || !brokerPassword || !brokerProfile ||
+      !propertyStore || !reservationStore || !hashPassword || !comparePassword) {
     throw new Error("Missing required authentication service dependencies.");
   }
 
   const app = express();
   app.use(cors({ origin: clientOrigin, credentials: true }));
-  app.use(express.json({ limit: "10kb" }));
+  app.use(express.json({ limit: "4mb" }));
   app.use(cookieParser());
 
   const signupLimiter = rateLimit({
@@ -107,39 +112,8 @@ export function createApp({
       return response.status(400).json({ error: "Enter a valid email and password." });
     }
 
-    const isAdmin = email === adminEmail.trim().toLowerCase();
-    if (isAdmin) {
-      if (!passwordsMatch(password, adminPassword)) {
-        return response.status(401).json({ error: "Invalid email or password." });
-      }
-
-      const rememberMe = request.body.rememberMe === true;
-      const sessionDuration = rememberMe
-        ? REMEMBERED_SESSION_DURATION_MS
-        : SESSION_DURATION_MS;
-      const token = jwt.sign(
-        { email, role: "admin" },
-        sessionSecret,
-        {
-          subject: "admin",
-          issuer: "estatehub",
-          expiresIn: Math.floor(sessionDuration / 1000),
-        }
-      );
-      const sessionCookieOptions = rememberMe
-        ? { ...cookieOptions, maxAge: sessionDuration }
-        : cookieOptions;
-
-      response.cookie(SESSION_COOKIE, token, sessionCookieOptions);
-      return response.json({
-        message: "Login successful.",
-        user: {
-          id: "admin",
-          name: "EstateHub Admin",
-          email,
-          role: "admin",
-        },
-      });
+    if (email === adminEmail.trim().toLowerCase()) {
+      return response.status(401).json({ error: "Invalid email or password." });
     }
 
     const user = await userStore.findCredentialsByEmail(email);
@@ -171,6 +145,91 @@ export function createApp({
     });
   });
 
+  app.post("/api/admin/login", loginLimiter, async (request, response) => {
+    const email = typeof request.body.email === "string"
+      ? request.body.email.trim().toLowerCase()
+      : "";
+    const password = typeof request.body.password === "string"
+      ? request.body.password
+      : "";
+
+    if (email !== adminEmail.trim().toLowerCase() ||
+        !passwordsMatch(password, adminPassword)) {
+      return response.status(401).json({ error: "Invalid admin credentials." });
+    }
+
+    const rememberMe = request.body.rememberMe === true;
+    const sessionDuration = rememberMe
+      ? REMEMBERED_SESSION_DURATION_MS
+      : SESSION_DURATION_MS;
+    const token = jwt.sign(
+      { email, role: "admin" },
+      sessionSecret,
+      {
+        subject: "admin",
+        issuer: "estatehub",
+        expiresIn: Math.floor(sessionDuration / 1000),
+      }
+    );
+    const sessionCookieOptions = rememberMe
+      ? { ...cookieOptions, maxAge: sessionDuration }
+      : cookieOptions;
+
+    response.cookie(SESSION_COOKIE, token, sessionCookieOptions);
+    return response.json({
+      message: "Admin login successful.",
+      user: {
+        id: "admin",
+        name: "EstateHub Admin",
+        email,
+        role: "admin",
+      },
+    });
+  });
+
+  app.post("/api/broker/login", loginLimiter, async (request, response) => {
+      const email = typeof request.body.email === "string"
+        ? request.body.email.trim().toLowerCase()
+        : "";
+      const password = typeof request.body.password === "string"
+        ? request.body.password
+        : "";
+
+      if (email !== brokerEmail.trim().toLowerCase() ||
+          !passwordsMatch(password, brokerPassword)) {
+        return response.status(401).json({ error: "Invalid broker credentials." });
+      }
+
+      const rememberMe = request.body.rememberMe === true;
+      const sessionDuration = rememberMe
+        ? REMEMBERED_SESSION_DURATION_MS
+        : SESSION_DURATION_MS;
+      const token = jwt.sign(
+        { email, role: "broker" },
+        sessionSecret,
+        {
+          subject: "broker",
+          issuer: "estatehub",
+          expiresIn: Math.floor(sessionDuration / 1000),
+        }
+      );
+      const sessionCookieOptions = rememberMe
+        ? { ...cookieOptions, maxAge: sessionDuration }
+        : cookieOptions;
+
+      response.cookie(SESSION_COOKIE, token, sessionCookieOptions);
+      return response.json({
+        message: "Broker login successful.",
+        user: {
+          id: "broker",
+          name: brokerProfile.name,
+          email,
+          role: "broker",
+          broker: brokerProfile,
+        },
+    });
+  });
+
   app.get("/api/auth/me", async (request, response) => {
     const token = request.cookies[SESSION_COOKIE];
     if (!token) {
@@ -192,6 +251,19 @@ export function createApp({
             name: "EstateHub Admin",
             email: session.email,
             role: "admin",
+          },
+        });
+      }
+
+      if (session.role === "broker" && userId === "broker" &&
+          session.email === brokerEmail.trim().toLowerCase()) {
+        return response.json({
+          user: {
+            id: "broker",
+            name: brokerProfile.name,
+            email: session.email,
+            role: "broker",
+            broker: brokerProfile,
           },
         });
       }
@@ -228,6 +300,56 @@ export function createApp({
     return response.json({ properties: await propertyStore.list() });
   });
 
+  app.post("/api/properties/:id/reserve", async (request, response) => {
+    const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
+    const email = typeof request.body.email === "string"
+      ? request.body.email.trim().toLowerCase()
+      : "";
+    const phone = typeof request.body.phone === "string" ? request.body.phone.trim() : "";
+    const message = typeof request.body.message === "string"
+      ? request.body.message.trim()
+      : "";
+    const propertyId = Number(request.params.id);
+
+    if (!name || name.length > 100 || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !phone || phone.length > 30) {
+      return response.status(400).json({
+        error: "Enter your name, valid email, and phone number.",
+      });
+    }
+
+    const properties = await propertyStore.list();
+    const property = properties.find((item) => Number(item.id) === propertyId);
+    if (!property) {
+      return response.status(404).json({ error: "Property not found." });
+    }
+
+    const reservation = {
+      propertyId,
+      propertyTitle: property.title,
+      propertyLocation: property.location,
+      propertyImage: property.image,
+      broker: property.broker || null,
+      name,
+      email,
+      phone,
+      message,
+      status: "pending",
+      createdAt: new Date(),
+    };
+    await reservationStore.create(reservation);
+    return response.status(201).json({
+      message: "Property reservation request sent.",
+      reservation: {
+        propertyTitle: property.title,
+        name,
+        email,
+        phone,
+        status: "pending",
+      },
+    });
+  });
+
   async function requireAdmin(request, response, next) {
     const token = request.cookies[SESSION_COOKIE];
     if (!token) {
@@ -245,9 +367,31 @@ export function createApp({
     }
   }
 
-  app.post("/api/admin/properties", requireAdmin, async (request, response) => {
+  async function requireBroker(request, response, next) {
+    const token = request.cookies[SESSION_COOKIE];
+    if (!token) {
+      return response.status(401).json({ error: "Broker authentication required." });
+    }
+    try {
+      const session = jwt.verify(token, sessionSecret, { issuer: "estatehub" });
+      if (session.role !== "broker" ||
+          session.email !== brokerEmail.trim().toLowerCase()) {
+        return response.status(403).json({ error: "Broker access required." });
+      }
+      next();
+    } catch {
+      return response.status(401).json({ error: "Broker authentication required." });
+    }
+  }
+
+  app.get("/api/broker/users", requireBroker, async (_request, response) => {
+    return response.json({ users: await userStore.listUsers() });
+  });
+
+  app.post("/api/broker/properties", requireBroker, async (request, response) => {
     const property = request.body;
-    if (!property.title || !property.location || !property.image) {
+    if (!property.title || !property.location || !property.image ||
+        typeof property.image !== "string" || property.image.length > 4_000_000) {
       return response.status(400).json({ error: "Title, location, and image are required." });
     }
     const saved = {
@@ -257,9 +401,102 @@ export function createApp({
       bedrooms: Number(property.bedrooms),
       bathrooms: Number(property.bathrooms),
       area: Number(property.area),
+      yearBuilt: property.yearBuilt ? Number(property.yearBuilt) : undefined,
+      parking: property.parking ? Number(property.parking) : undefined,
+      amenities: typeof property.amenities === "string"
+        ? property.amenities.split(",").map((item) => item.trim()).filter(Boolean)
+        : [],
+      broker: brokerProfile,
+      brokerEmail,
     };
     await propertyStore.save(saved);
     return response.json({ property: saved });
+  });
+
+  app.post("/api/admin/properties", requireAdmin, async (request, response) => {
+    const property = request.body;
+    if (!property.title || !property.location || !property.image ||
+        typeof property.image !== "string" || property.image.length > 4_000_000) {
+      return response.status(400).json({ error: "Title, location, and image are required." });
+    }
+    const saved = {
+      ...property,
+      id: Number(property.id) || Date.now(),
+      price: Number(property.price),
+      bedrooms: Number(property.bedrooms),
+      bathrooms: Number(property.bathrooms),
+      area: Number(property.area),
+      yearBuilt: property.yearBuilt ? Number(property.yearBuilt) : undefined,
+      parking: property.parking ? Number(property.parking) : undefined,
+      amenities: typeof property.amenities === "string"
+        ? property.amenities.split(",").map((item) => item.trim()).filter(Boolean)
+        : Array.isArray(property.amenities)
+          ? property.amenities.map((item) => String(item).trim()).filter(Boolean)
+          : [],
+      broker: property.brokerName ? {
+        name: property.brokerName.trim(),
+        phone: property.brokerPhone?.trim() || "",
+        email: property.brokerEmail?.trim().toLowerCase() || "",
+        company: property.brokerCompany?.trim() || "",
+        license: property.brokerLicense?.trim() || "",
+      } : property.broker,
+      brokerEmail: property.brokerEmail?.trim().toLowerCase() || property.broker?.email,
+    };
+    await propertyStore.save(saved);
+    return response.json({ property: saved });
+  });
+
+  app.get("/api/admin/reservations", requireAdmin, async (_request, response) => {
+    return response.json({ reservations: await reservationStore.list() });
+  });
+
+  app.delete("/api/admin/reservations/:id", requireAdmin, async (request, response) => {
+    const id = request.params.id;
+    if (!/^[0-9a-f]{24}$/i.test(id)) {
+      return response.status(400).json({ error: "Invalid reservation ID." });
+    }
+    await reservationStore.remove(id);
+    return response.json({ message: "Reservation deleted." });
+  });
+
+  app.get("/api/broker/reservations", requireBroker, async (_request, response) => {
+    const reservations = await reservationStore.list();
+    return response.json({
+      reservations: reservations.filter(
+        (reservation) => reservation.broker?.email === brokerEmail.trim().toLowerCase()
+      ),
+    });
+  });
+
+  app.post("/api/broker/reservation-status", requireBroker, async (request, response) => {
+      const id = typeof request.body.id === "string" ? request.body.id : "";
+      const status = request.body.status;
+      if (!id || !/^[0-9a-f]{24}$/i.test(id) ||
+          !["pending", "contacted", "reserved"].includes(status)) {
+        return response.status(400).json({ error: "Invalid reservation status." });
+      }
+
+      const reservation = await reservationStore.updateStatus(id, status);
+      if (!reservation) {
+        return response.status(404).json({ error: "Reservation not found." });
+      }
+      if (status === "reserved") {
+        await propertyStore.markReserved(reservation.propertyId);
+      }
+      return response.json({ reservation });
+  });
+
+  app.delete("/api/broker/reservations/:id", requireBroker, async (request, response) => {
+    const id = request.params.id;
+    if (!/^[0-9a-f]{24}$/i.test(id)) {
+      return response.status(400).json({ error: "Invalid reservation ID." });
+    }
+    await reservationStore.remove(id);
+    return response.json({ message: "Reservation deleted." });
+  });
+
+  app.get("/api/broker/profile", (_request, response) => {
+    return response.json({ broker: brokerProfile });
   });
 
   app.delete("/api/admin/properties/:id", requireAdmin, async (request, response) => {

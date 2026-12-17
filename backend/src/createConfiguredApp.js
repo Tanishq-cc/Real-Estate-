@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { ObjectId } from "mongodb";
 import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
@@ -18,6 +19,10 @@ export async function createConfiguredApp() {
     "MONGODB_URI",
     "ADMIN_EMAIL",
     "ADMIN_PASSWORD",
+    "BROKER_EMAIL",
+    "BROKER_PASSWORD",
+    "BROKER_NAME",
+    "BROKER_PHONE",
   ];
   const missingEnvironment = requiredEnvironment.filter((key) => !process.env[key]);
 
@@ -32,6 +37,9 @@ export async function createConfiguredApp() {
   }
   if (process.env.ADMIN_PASSWORD.length < 12) {
     throw new Error("ADMIN_PASSWORD must be at least 12 characters long.");
+  }
+  if (process.env.BROKER_PASSWORD.length < 12) {
+    throw new Error("BROKER_PASSWORD must be at least 12 characters long.");
   }
   if (!/^mongodb(\+srv)?:\/\//.test(process.env.MONGODB_URI)) {
     throw new Error("MONGODB_URI must start with mongodb:// or mongodb+srv://.");
@@ -74,6 +82,48 @@ export async function createConfiguredApp() {
       const db = userStore.database;
       await db.collection("properties").deleteOne({ id });
     },
+    async incrementReservations(id) {
+      const db = userStore.database;
+      await db.collection("properties").updateOne(
+        { id },
+        { $inc: { reservationCount: 1 } }
+      );
+    },
+    async markReserved(id) {
+      const db = userStore.database;
+      await db.collection("properties").updateOne(
+        { id },
+        {
+          $inc: { reservationCount: 1 },
+          $set: { reservationStatus: "reserved" },
+        }
+      );
+    },
+  };
+  const reservationStore = {
+    async create(reservation) {
+      const db = userStore.database;
+      await db.collection("reservations").insertOne(reservation);
+    },
+    async list() {
+      const db = userStore.database;
+      return db.collection("reservations").find({}).sort({ createdAt: -1 }).toArray();
+    },
+    async updateStatus(id, status) {
+      const db = userStore.database;
+      const result = await db.collection("reservations").findOneAndUpdate(
+        { _id: ObjectId.createFromHexString(id) },
+        { $set: { status } },
+        { returnDocument: "after" }
+      );
+      return result;
+    },
+    async remove(id) {
+      const db = userStore.database;
+      await db.collection("reservations").deleteOne({
+        _id: ObjectId.createFromHexString(id),
+      });
+    },
   };
 
   return {
@@ -88,7 +138,17 @@ export async function createConfiguredApp() {
       sessionSecret: process.env.SESSION_SECRET,
       adminEmail: process.env.ADMIN_EMAIL,
       adminPassword: process.env.ADMIN_PASSWORD,
+      brokerEmail: process.env.BROKER_EMAIL,
+      brokerPassword: process.env.BROKER_PASSWORD,
+      brokerProfile: {
+        name: process.env.BROKER_NAME,
+        phone: process.env.BROKER_PHONE,
+        email: process.env.BROKER_EMAIL,
+        license: process.env.BROKER_LICENSE || "",
+        company: process.env.BROKER_COMPANY || "EstateHub",
+      },
       propertyStore,
+      reservationStore,
       hashPassword: (password) => bcrypt.hash(password, 12),
       comparePassword: (password, passwordHash) => bcrypt.compare(password, passwordHash),
       clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:3000",

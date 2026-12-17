@@ -1,17 +1,36 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import App from "./App";
 
-test("renders the home page", () => {
+test("renders the home page", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      properties: [{
+        id: 1,
+        title: "Admin Added Villa",
+        location: "Jaipur",
+        purpose: "Buy",
+        type: "Villa",
+        price: 10000000,
+        bedrooms: 4,
+        bathrooms: 3,
+        area: 2500,
+        image: "https://example.com/villa.jpg",
+      }],
+    }),
+  });
+
   window.history.pushState({}, "", "/");
   render(<App />);
 
   expect(
     screen.getByRole("heading", { name: /find a place/i })
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Live Website" })).toHaveAttribute(
-    "href",
-    "https://real-estate-sigma-navy.vercel.app"
-  );
+  expect(await screen.findByRole("heading", { name: "Admin Added Villa" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /Exceptional homes/i })).toBeInTheDocument();
+  expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+  global.fetch = originalFetch;
 });
 
 test("renders the properties page", () => {
@@ -208,4 +227,116 @@ test("redirects unauthenticated visitors from the dashboard to login", async () 
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test("uses the dedicated admin login endpoint", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        user: { id: "admin", name: "EstateHub Admin", role: "admin" },
+      }),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        user: { id: "admin", name: "EstateHub Admin", role: "admin" },
+      }),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ properties: [] }),
+    });
+
+  try {
+    window.history.pushState({}, "", "/admin-login");
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText("Admin email"), {
+      target: { value: "admin@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Admin password"), {
+      target: { value: "admin-password-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in to admin" }));
+
+    expect(await screen.findByRole("heading", { name: "Manage Properties" })).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "http://localhost:4000/api/admin/login",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+      })
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("opens a property details page", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      properties: [{
+        id: 42,
+        title: "Premium Garden Villa",
+        location: "Jaipur",
+        purpose: "Buy",
+        type: "Villa",
+        price: 15000000,
+        bedrooms: 4,
+        bathrooms: 3,
+        area: 2800,
+        image: "https://example.com/villa.jpg",
+        address: "22 Garden Road, Jaipur",
+        description: "A premium garden villa with elegant interiors.",
+        yearBuilt: 2024,
+        furnishing: "Fully furnished",
+        parking: 2,
+        floor: "Ground floor",
+        amenities: ["Swimming pool", "Gym"],
+        broker: {
+          name: "Test Broker",
+          phone: "+91-9876543210",
+          email: "broker@example.com",
+          license: "Test License",
+          company: "EstateHub Realty",
+        },
+      }],
+    }),
+  });
+
+  try {
+    window.history.pushState({}, "", "/properties/42");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", {
+      name: "Premium Garden Villa",
+    })).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("A premium garden villa with elegant interiors.")).toBeInTheDocument();
+    expect(screen.getByText("Swimming pool")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Call broker" })).toHaveAttribute(
+      "href",
+      "tel:+91-9876543210"
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("switches and persists the color theme", () => {
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  window.history.pushState({}, "", "/admin-login");
+  render(<App />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
+
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(window.localStorage.getItem("estatehub-theme")).toBe("dark");
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });

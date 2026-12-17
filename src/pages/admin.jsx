@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Home, LogOut, Plus, Save, Trash2 } from "lucide-react";
+import {
+  Building2,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Plus,
+  Save,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { apiUrl } from "../api";
 import fallbackProperties from "../data/properties";
 
@@ -14,7 +24,67 @@ const emptyProperty = {
   bathrooms: "",
   area: "",
   image: "",
+  address: "",
+  description: "",
+  yearBuilt: "",
+  furnishing: "Unfurnished",
+  parking: "",
+  floor: "",
+  amenities: "",
+  brokerName: "",
+  brokerPhone: "",
+  brokerEmail: "",
+  brokerLicense: "",
+  brokerCompany: "",
 };
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read the selected photo."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressPhoto(file) {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please select an image file.");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Please choose a photo smaller than 10 MB.");
+  }
+
+  const source = await readFile(file);
+  const image = await new Promise((resolve, reject) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => reject(new Error("Could not open the selected photo."));
+    element.src = source;
+  });
+
+  const maxDimension = 1600;
+  const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  return new Promise((resolve) => {
+    canvas.toBlob(
+      async (blob) => {
+        if (!blob) {
+          resolve(source);
+          return;
+        }
+        resolve(await readFile(blob));
+      },
+      "image/jpeg",
+      0.82
+    );
+  });
+}
 
 function Admin() {
   const navigate = useNavigate();
@@ -23,6 +93,9 @@ function Admin() {
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [imageMode, setImageMode] = useState("url");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [reservations, setReservations] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -31,13 +104,21 @@ function Admin() {
         const me = await fetch(apiUrl("/api/auth/me"), { credentials: "include" });
         const meResult = await me.json();
         if (!me.ok || meResult.user?.role !== "admin") {
-          navigate("/dashboard", { replace: true });
+          navigate("/admin-login", { replace: true });
           return;
         }
         const response = await fetch(apiUrl("/api/properties"));
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Could not load properties.");
         if (active) setProperties(result.properties.length ? result.properties : fallbackProperties);
+        const reservationResponse = await fetch(
+          apiUrl("/api/admin/properties?action=reservations"),
+          {
+          credentials: "include",
+          }
+        );
+        const reservationResult = await reservationResponse.json();
+        if (reservationResponse.ok && active) setReservations(reservationResult.reservations);
       } catch (requestError) {
         if (active) {
           setProperties(fallbackProperties);
@@ -55,7 +136,44 @@ function Admin() {
 
   const editProperty = (property) => {
     setEditingId(property.id);
-    setForm({ ...property });
+    setForm({
+      ...emptyProperty,
+      ...property,
+      brokerName: property.broker?.name || "",
+      brokerPhone: property.broker?.phone || "",
+      brokerEmail: property.broker?.email || "",
+      brokerLicense: property.broker?.license || "",
+      brokerCompany: property.broker?.company || "",
+      amenities: Array.isArray(property.amenities)
+        ? property.amenities.join(", ")
+        : property.amenities || "",
+    });
+    setImageMode(property.image?.startsWith("data:image") ? "upload" : "url");
+    setError("");
+    setMessage("");
+  };
+
+  const handlePhotoUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setError("");
+    setUploadingImage(true);
+    try {
+      const image = await compressPhoto(file);
+      setForm((current) => ({ ...current, image }));
+      setMessage("Photo ready to save.");
+    } catch (uploadError) {
+      setError(uploadError.message || "Could not upload the photo.");
+    } finally {
+      setUploadingImage(false);
+      event.target.value = "";
+    }
+  };
+
+  const changeImageMode = (mode) => {
+    setImageMode(mode);
+    setForm((current) => ({ ...current, image: "" }));
     setError("");
     setMessage("");
   };
@@ -104,15 +222,49 @@ function Admin() {
     }
   };
 
+  const deleteReservation = async (id) => {
+    if (!window.confirm("Delete this reservation request?")) return;
+    setError("");
+    try {
+      const response = await fetch(
+        apiUrl(`/api/admin/properties/${id}?action=reservation`),
+        {
+          method: "DELETE",
+          credentials: "include",
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not delete reservation.");
+      setReservations((current) => current.filter(
+        (reservation) => reservation._id?.toString() !== id
+      ));
+      setMessage(result.message);
+    } catch (requestError) {
+      setError(requestError.message || "Could not delete reservation.");
+    }
+  };
+
   const logout = async () => {
     await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include" });
-    navigate("/login", { replace: true });
+    navigate("/admin-login", { replace: true });
   };
 
   return (
     <main className="admin-page">
       <header className="admin-nav">
         <Link to="/" className="auth-logo"><Home size={26} /> EstateHub Admin</Link>
+        <nav className="admin-nav-links" aria-label="Admin quick navigation">
+          <Link to="/" aria-label="Go to home" title="Home"><Home size={19} /></Link>
+          <Link to="/properties" aria-label="Go to properties" title="Properties">
+            <Building2 size={19} />
+          </Link>
+          <Link to="/dashboard" aria-label="Go to dashboard" title="Dashboard">
+            <LayoutDashboard size={19} />
+          </Link>
+          <Link to="/admin" aria-label="Admin panel" title="Admin panel" className="active">
+            <ShieldCheck size={19} />
+          </Link>
+        </nav>
         <button type="button" onClick={logout}><LogOut size={17} /> Logout</button>
       </header>
 
@@ -134,6 +286,17 @@ function Admin() {
             <h2>{editingId ? "Edit Property" : "Add New Property"}</h2>
             <label>Property title<input name="title" value={form.title} onChange={updateField} required /></label>
             <label>Location<input name="location" value={form.location} onChange={updateField} required /></label>
+            <label>Full address<input name="address" value={form.address} onChange={updateField} placeholder="Street, area, city, PIN" /></label>
+            <label>
+              Property description
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={updateField}
+                placeholder="Describe the property, surroundings, and highlights..."
+                rows="4"
+              />
+            </label>
             <div className="admin-form-row">
               <label>Purpose<select name="purpose" value={form.purpose} onChange={updateField}>
                 <option>Buy</option><option>Rent</option>
@@ -148,11 +311,104 @@ function Admin() {
               <label>Bathrooms<input name="bathrooms" type="number" value={form.bathrooms} onChange={updateField} required /></label>
               <label>Area (sq.ft.)<input name="area" type="number" value={form.area} onChange={updateField} required /></label>
             </div>
-            <label>Image URL<input name="image" type="url" value={form.image} onChange={updateField} required /></label>
+            <div className="admin-form-row">
+              <label>Year built<input name="yearBuilt" type="number" value={form.yearBuilt} onChange={updateField} placeholder="2024" /></label>
+              <label>Parking spaces<input name="parking" type="number" value={form.parking} onChange={updateField} placeholder="2" /></label>
+            </div>
+            <div className="admin-form-row">
+              <label>Furnishing<select name="furnishing" value={form.furnishing} onChange={updateField}>
+                <option>Unfurnished</option>
+                <option>Semi-furnished</option>
+                <option>Fully furnished</option>
+              </select></label>
+              <label>Floor<input name="floor" value={form.floor} onChange={updateField} placeholder="e.g. 3rd floor" /></label>
+            </div>
+            <label>
+              Amenities
+              <input
+                name="amenities"
+                value={form.amenities}
+                onChange={updateField}
+                placeholder="Swimming pool, Gym, Garden, Security"
+              />
+              <small>Separate amenities with commas.</small>
+            </label>
+            <div className="admin-broker-section">
+              <div>
+                <span>Broker details</span>
+                <small>Shown publicly so users can contact the listing broker.</small>
+              </div>
+              <label>Broker name<input name="brokerName" value={form.brokerName} onChange={updateField} required /></label>
+              <div className="admin-form-row">
+                <label>Phone<input name="brokerPhone" type="tel" value={form.brokerPhone} onChange={updateField} placeholder="+91-9876543210" required /></label>
+                <label>Email<input name="brokerEmail" type="email" value={form.brokerEmail} onChange={updateField} required /></label>
+              </div>
+              <div className="admin-form-row">
+                <label>Company<input name="brokerCompany" value={form.brokerCompany} onChange={updateField} placeholder="EstateHub Realty" required /></label>
+                <label>License<input name="brokerLicense" value={form.brokerLicense} onChange={updateField} placeholder="Broker license" required /></label>
+              </div>
+            </div>
+            <div className="admin-image-section">
+              <div className="admin-image-heading">
+                <span>Property image</span>
+                <small>Use an image URL or upload a photo from your device.</small>
+              </div>
+              <div className="admin-image-tabs">
+                <button
+                  type="button"
+                  className={imageMode === "url" ? "active" : ""}
+                  aria-pressed={imageMode === "url"}
+                  onClick={() => changeImageMode("url")}
+                >
+                  Image URL
+                </button>
+                <button
+                  type="button"
+                  className={imageMode === "upload" ? "active" : ""}
+                  aria-pressed={imageMode === "upload"}
+                  onClick={() => changeImageMode("upload")}
+                >
+                  <Upload size={16} /> Upload photo
+                </button>
+              </div>
+
+              {imageMode === "url" ? (
+                <label>
+                  Image URL
+                  <input
+                    name="image"
+                    type="url"
+                    value={form.image}
+                    onChange={updateField}
+                    placeholder="https://example.com/property.jpg"
+                    required
+                  />
+                </label>
+              ) : (
+                <label className="admin-photo-input">
+                  Choose local photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    disabled={uploadingImage}
+                    required={!form.image}
+                  />
+                  <span>{uploadingImage ? "Preparing photo..." : "Choose JPG, PNG, or WebP"}</span>
+                </label>
+              )}
+
+              {form.image && (
+                <div className="admin-image-preview">
+                  <img src={form.image} alt="Property preview" />
+                </div>
+              )}
+            </div>
             <button type="submit"><Save size={18} /> {editingId ? "Save changes" : "Add property"}</button>
             {editingId && <button type="button" className="admin-cancel" onClick={() => {
               setEditingId(null);
               setForm(emptyProperty);
+              setImageMode("url");
             }}>Cancel editing</button>}
           </form>
 
@@ -175,6 +431,37 @@ function Admin() {
             ))}
           </div>
         </div>
+
+        <section className="admin-reservations">
+          <h2>Property reservations ({reservations.length})</h2>
+          {reservations.length === 0 ? (
+            <p>No property reservation requests yet.</p>
+          ) : reservations.map((reservation) => (
+            <article key={reservation._id?.toString() || `${reservation.email}-${reservation.createdAt}`}>
+              <div>
+                <span>{reservation.status}</span>
+                <h3>{reservation.propertyTitle}</h3>
+                <p>{reservation.name} · {reservation.email} · {reservation.phone}</p>
+                {reservation.broker && (
+                  <small>
+                    Broker: {reservation.broker.name} · {reservation.broker.phone}
+                  </small>
+                )}
+                {reservation.message && <small>{reservation.message}</small>}
+              </div>
+              <div className="admin-reservation-actions">
+                <a href={`mailto:${reservation.email}`}>Contact user</a>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => deleteReservation(reservation._id?.toString())}
+                >
+                  <Trash2 size={16} /> Delete
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
       </section>
     </main>
   );

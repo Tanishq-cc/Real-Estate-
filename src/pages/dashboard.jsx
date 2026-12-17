@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { apiUrl } from "../api";
-import properties from "../data/properties";
+import fallbackProperties from "../data/properties";
 
 function formatPrice(property) {
   if (property.purpose === "Rent") {
@@ -26,7 +26,9 @@ function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
+  const [properties, setProperties] = useState(fallbackProperties);
   const featuredProperties = properties.slice(0, 3);
+  const featuredProperty = featuredProperties[0];
 
   useEffect(() => {
     let active = true;
@@ -63,6 +65,30 @@ function Dashboard() {
     };
   }, [navigate]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadProperties() {
+      try {
+        const response = await fetch(apiUrl("/api/properties"));
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || "Could not load properties.");
+        }
+        if (active && result.properties.length > 0) {
+          setProperties(result.properties);
+        }
+      } catch {
+        // Keep the built-in listings available when the API is unavailable.
+      }
+    }
+
+    loadProperties();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleLogout = async () => {
     setError("");
     try {
@@ -89,11 +115,6 @@ function Dashboard() {
           <Home size={26} /> EstateHub
         </Link>
         <div className="dashboard-nav-actions">
-          {user?.role === "admin" && (
-            <Link className="dashboard-nav-link" to="/admin">
-              <ShieldCheck size={18} /> Admin Panel
-            </Link>
-          )}
           <Link className="dashboard-nav-link" to="/properties">
             <Search size={18} /> Explore Properties
           </Link>
@@ -139,13 +160,13 @@ function Dashboard() {
               <div className="dashboard-hero-image-wrap">
                 <img
                   className="dashboard-hero-image"
-                  src={properties[0].image}
-                  alt="Modern luxury home"
+                  src={featuredProperty.image}
+                  alt={featuredProperty.title}
                 />
                 <div className="dashboard-hero-badge">
                   <span>Featured</span>
-                  <strong>Luxury Modern Villa</strong>
-                  <small><MapPin size={14} /> Gurugram</small>
+                  <strong>{featuredProperty.title}</strong>
+                  <small><MapPin size={14} /> {featuredProperty.location}</small>
                 </div>
               </div>
             </section>

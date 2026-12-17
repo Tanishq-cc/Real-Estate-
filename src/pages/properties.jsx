@@ -1,13 +1,40 @@
 
-import React, { useState } from "react";
-import properties from "../data/properties";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import fallbackProperties from "../data/properties";
+import { apiUrl } from "../api";
 
 function Properties() {
+  const [properties, setProperties] = useState(fallbackProperties);
   const [search, setSearch] = useState("");
   const [purpose, setPurpose] = useState("All");
   const [type, setType] = useState("All");
 
   const [maxPrice, setMaxPrice] = useState(50000000);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadProperties() {
+      try {
+        const response = await fetch(apiUrl("/api/properties"));
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || "Could not load properties.");
+        }
+        if (active && result.properties.length > 0) {
+          setProperties(result.properties);
+        }
+      } catch {
+        // Keep the built-in listings available when the API is unavailable.
+      }
+    }
+
+    loadProperties();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredProperties = properties.filter((property) => {
     return (
@@ -112,9 +139,9 @@ function Properties() {
 
                 <p>📐 {property.area} sq.ft.</p>
 
-                <button className="details-btn">
+                <Link className="details-btn" to={`/properties/${property.id}`}>
                   View Details
-                </button>
+                </Link>
 
               </div>
             </div>
