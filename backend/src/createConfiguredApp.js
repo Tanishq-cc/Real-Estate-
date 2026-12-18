@@ -26,6 +26,27 @@ export function createPropertyStore(database) {
     async remove(id) {
       await database.collection("properties").deleteOne({ id });
     },
+    async updateBrokerProfile(oldEmail, broker) {
+      const profile = {
+        name: broker.name,
+        email: broker.email,
+        phone: broker.phone,
+        company: broker.company,
+        license: broker.license,
+      };
+      await database.collection("properties").updateMany(
+        { $or: [{ brokerEmail: oldEmail }, { "broker.email": oldEmail }] },
+        { $set: { brokerEmail: broker.email, broker: profile } }
+      );
+    },
+    async removeByBrokerEmail(email) {
+      const query = { $or: [{ brokerEmail: email }, { "broker.email": email }] };
+      const properties = await database.collection("properties")
+        .find(query, { projection: { id: 1 } })
+        .toArray();
+      await database.collection("properties").deleteMany(query);
+      return properties.map((property) => property.id);
+    },
     async incrementReservations(id) {
       await database.collection("properties").updateOne(
         { id },
@@ -163,6 +184,17 @@ export async function createConfiguredApp() {
         { projection: { passwordHash: 0 } }
       ).sort({ createdAt: -1 }).toArray();
     },
+    async updateByEmail(email, profile) {
+      const result = await userStore.database.collection("brokers").updateOne(
+        { email },
+        { $set: profile }
+      );
+      return result.matchedCount > 0;
+    },
+    async removeByEmail(email) {
+      const result = await userStore.database.collection("brokers").deleteOne({ email });
+      return result.deletedCount > 0;
+    },
   };
   const reservationStore = {
     async create(reservation) {
@@ -188,6 +220,28 @@ export async function createConfiguredApp() {
         _id: ObjectId.createFromHexString(id),
       });
     },
+    async updateBrokerProfile(oldEmail, broker) {
+      const profile = {
+        name: broker.name,
+        email: broker.email,
+        phone: broker.phone,
+        company: broker.company,
+        license: broker.license,
+      };
+      await userStore.database.collection("reservations").updateMany(
+        { "broker.email": oldEmail },
+        { $set: { broker: profile } }
+      );
+    },
+    async removeByBroker(email, propertyIds) {
+      const result = await userStore.database.collection("reservations").deleteMany({
+        $or: [
+          { "broker.email": email },
+          { propertyId: { $in: propertyIds } },
+        ],
+      });
+      return result.deletedCount;
+    },
   };
   const ratingStore = {
     async create(rating) {
@@ -201,6 +255,13 @@ export async function createConfiguredApp() {
     async all() {
       const db = userStore.database;
       return db.collection("ratings").find({}).toArray();
+    },
+    async removeForPropertyIds(propertyIds) {
+      if (propertyIds.length === 0) return 0;
+      const result = await userStore.database.collection("ratings").deleteMany({
+        propertyId: { $in: propertyIds },
+      });
+      return result.deletedCount;
     },
   };
 

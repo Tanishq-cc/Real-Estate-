@@ -19,6 +19,7 @@ const brokers = new Map([
 const reservations = [
   {
     _id: "507f1f77bcf86cd799439012",
+    propertyId: 123,
     broker: { email: "broker@example.com" },
     propertyTitle: "Broker's property",
     name: "Interested User",
@@ -39,6 +40,13 @@ const properties = [
     id: 123,
     title: "Rated Estate",
     brokerEmail: "broker@example.com",
+    broker: {
+      name: "Test Broker",
+      email: "broker@example.com",
+      phone: "+91-1234567890",
+      company: "EstateHub",
+      license: "Test License",
+    },
   },
 ];
 const propertyRatings = [
@@ -131,6 +139,25 @@ const app = createApp({
     async list() { return properties; },
     async save() {},
     async remove() {},
+    async updateBrokerProfile(oldEmail, broker) {
+      for (const property of properties) {
+        if (property.brokerEmail === oldEmail || property.broker?.email === oldEmail) {
+          property.brokerEmail = broker.email;
+          property.broker = { ...broker };
+        }
+      }
+    },
+    async removeByBrokerEmail(email) {
+      const propertyIds = [];
+      for (let index = properties.length - 1; index >= 0; index -= 1) {
+        const property = properties[index];
+        if (property.brokerEmail === email || property.broker?.email === email) {
+          propertyIds.push(property.id);
+          properties.splice(index, 1);
+        }
+      }
+      return propertyIds;
+    },
     async listUsers() { return []; },
   },
   brokerStore: {
@@ -151,6 +178,16 @@ const app = createApp({
       }
       brokers.set(broker.email, { ...broker });
     },
+    async updateByEmail(email, profile) {
+      const existing = brokers.get(email);
+      if (!existing) return false;
+      brokers.delete(email);
+      brokers.set(profile.email, { ...existing, ...profile });
+      return true;
+    },
+    async removeByEmail(email) {
+      return brokers.delete(email);
+    },
     async list() {
       return [...brokers.values()].map(({ passwordHash, ...profile }) => profile);
     },
@@ -158,6 +195,25 @@ const app = createApp({
   reservationStore: {
     async create() {},
     async list() { return reservations; },
+    async updateBrokerProfile(oldEmail, broker) {
+      for (const reservation of reservations) {
+        if (reservation.broker?.email === oldEmail) {
+          reservation.broker = { ...broker };
+        }
+      }
+    },
+    async removeByBroker(email, propertyIds) {
+      const propertyIdSet = new Set(propertyIds.map(Number));
+      for (let index = reservations.length - 1; index >= 0; index -= 1) {
+        const reservation = reservations[index];
+        if (
+          reservation.broker?.email === email ||
+          propertyIdSet.has(Number(reservation.propertyId))
+        ) {
+          reservations.splice(index, 1);
+        }
+      }
+    },
   },
   ratingStore: {
     async create(rating) { propertyRatings.push(rating); },
@@ -165,6 +221,14 @@ const app = createApp({
       return propertyRatings.filter((rating) => rating.propertyId === propertyId);
     },
     async all() { return propertyRatings; },
+    async removeForPropertyIds(propertyIds) {
+      const propertyIdSet = new Set(propertyIds.map(Number));
+      for (let index = propertyRatings.length - 1; index >= 0; index -= 1) {
+        if (propertyIdSet.has(Number(propertyRatings[index].propertyId))) {
+          propertyRatings.splice(index, 1);
+        }
+      }
+    },
   },
   hashPassword: async (password) => `hashed:${password}`,
   comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
@@ -520,4 +584,100 @@ test("limits incorrect OTP attempts and invalidates the code", async () => {
     otp: "123456",
   });
   assert.equal(verifyResponse.status, 400);
+});
+
+test("admin can edit broker details and delete all related records", async () => {
+  const oldEmail = "broker@example.com";
+  const newEmail = "updated-broker@example.com";
+  const otherEmail = "other-broker@example.com";
+  brokers.set(otherEmail, {
+    name: "Other Broker",
+    email: otherEmail,
+    phone: "+91-2222222222",
+    company: "Other Realty",
+    license: "Other License",
+    passwordHash: "hashed:other-password",
+  });
+  properties.push({
+    id: 456,
+    title: "Other Estate",
+    brokerEmail: otherEmail,
+    broker: { email: otherEmail },
+  });
+  reservations.push({
+    _id: "507f1f77bcf86cd799439014",
+    propertyId: 456,
+    broker: { email: otherEmail },
+    propertyTitle: "Other Estate",
+  });
+  propertyRatings.push({
+    propertyId: 456,
+    propertyTitle: "Other Estate",
+    name: "Other Reviewer",
+    rating: 5,
+    review: "Great.",
+    createdAt: new Date("2026-01-03T00:00:00.000Z"),
+  });
+
+  const token = jwt.sign(
+    { email: "admin@example.com", role: "admin" },
+    "session-secret-with-more-than-thirty-two-characters",
+    { subject: "admin", issuer: "estatehub" }
+  );
+  const headers = {
+    Cookie: `estatehub_session=${token}`,
+    "Content-Type": "application/json",
+  };
+  const brokerUrl = (email) =>
+    `${baseUrl}/api/admin/brokers?email=${encodeURIComponent(email)}`;
+
+  const unauthorizedDeleteResponse = await fetch(brokerUrl(oldEmail), {
+    method: "DELETE",
+  });
+  assert.equal(unauthorizedDeleteResponse.status, 401);
+
+  const duplicateResponse = await fetch(brokerUrl(oldEmail), {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({
+      name: "Test Broker",
+      email: otherEmail,
+      phone: "+91-1234567890",
+      company: "EstateHub",
+      license: "Test License",
+    }),
+  });
+  assert.equal(duplicateResponse.status, 409);
+
+  const updateResponse = await fetch(brokerUrl(oldEmail), {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({
+      name: "Updated Broker",
+      email: newEmail,
+      phone: "+91-9999999999",
+      company: "Updated Realty",
+      license: "Updated License",
+    }),
+  });
+  assert.equal(updateResponse.status, 200);
+  assert.equal((await updateResponse.json()).broker.email, newEmail);
+  assert.equal(brokers.has(oldEmail), false);
+  assert.equal(brokers.get(newEmail).passwordHash, "hashed:broker-password-123");
+  assert.equal(properties.find((property) => property.id === 123).brokerEmail, newEmail);
+  assert.equal(reservations[0].broker.email, newEmail);
+
+  const deleteResponse = await fetch(brokerUrl(newEmail), {
+    method: "DELETE",
+    headers: { Cookie: headers.Cookie },
+  });
+  assert.equal(deleteResponse.status, 200);
+  assert.deepEqual((await deleteResponse.json()).propertyIds, [123]);
+  assert.equal(brokers.has(newEmail), false);
+  assert.deepEqual(properties.map((property) => property.id), [456]);
+  assert.equal(reservations.length, 2);
+  assert.equal(reservations.some((reservation) => reservation.broker?.email === newEmail), false);
+  assert.equal(reservations.some((reservation) => reservation.broker?.email === otherEmail), true);
+  assert.deepEqual(propertyRatings.map((rating) => rating.propertyId), [456]);
+  assert.equal(brokers.has(otherEmail), true);
 });

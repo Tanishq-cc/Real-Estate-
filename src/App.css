@@ -2731,6 +2731,41 @@ body {
   cursor: pointer;
 }
 
+.admin-reservation-actions button:not(.danger) {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.admin-broker-edit-form {
+  display: grid;
+  flex: 1;
+  gap: 14px;
+}
+
+.admin-broker-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.admin-broker-edit-grid label {
+  display: grid;
+  gap: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-broker-edit-grid input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
 .property-details-loading,
 .property-details-error {
   display: grid;

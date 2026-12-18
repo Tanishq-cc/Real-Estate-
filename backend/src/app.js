@@ -23,6 +23,12 @@ const BROKER_ACTIONS = new Set([
   "reservation-status",
   "images",
 ]);
+const ADMIN_ACTION_ROUTES = {
+  reservations: "/api/admin/reservations",
+  brokers: "/api/admin/brokers",
+  users: "/api/admin/users",
+  ratings: "/api/admin/ratings",
+};
 const propertyImageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_PROPERTY_IMAGE_SIZE, files: 1 },
@@ -106,6 +112,29 @@ export function createApp({
       if (id) path += `/${encodeURIComponent(id)}`;
     }
     request.url = path;
+    return next();
+  });
+  app.use((request, _response, next) => {
+    const requestUrl = new URL(request.url, "http://localhost");
+    if (requestUrl.pathname === "/api/admin/properties") {
+      const action = requestUrl.searchParams.get("action");
+      if (action === "broker") {
+        const email = requestUrl.searchParams.get("email");
+        if (email) {
+          request.url = `/api/admin/brokers/${encodeURIComponent(email)}`;
+        }
+      } else if (Object.hasOwn(ADMIN_ACTION_ROUTES, action)) {
+        request.url = ADMIN_ACTION_ROUTES[action];
+      }
+    } else if (
+      requestUrl.pathname === "/api/admin/brokers" &&
+      ["PATCH", "DELETE"].includes(request.method)
+    ) {
+      const email = requestUrl.searchParams.get("email");
+      if (email) {
+        request.url = `/api/admin/brokers/${encodeURIComponent(email)}`;
+      }
+    }
     return next();
   });
 
@@ -692,6 +721,72 @@ export function createApp({
 
   app.get("/api/admin/brokers", requireAdmin, async (_request, response) => {
     return response.json({ brokers: await brokerStore.list() });
+  });
+
+  app.patch("/api/admin/brokers/:email", requireAdmin, async (request, response) => {
+    const oldEmail = request.params.email.trim().toLowerCase();
+    const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
+    const email = typeof request.body.email === "string"
+      ? request.body.email.trim().toLowerCase()
+      : "";
+    const phone = typeof request.body.phone === "string" ? request.body.phone.trim() : "";
+    const company = typeof request.body.company === "string"
+      ? request.body.company.trim()
+      : "";
+    const license = typeof request.body.license === "string"
+      ? request.body.license.trim()
+      : "";
+
+    if (!name || name.length > 100 || email.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !phone || phone.length > 30 || company.length > 100 || license.length > 100) {
+      return response.status(400).json({
+        error: "Enter a valid name, email, and phone; keep company and license under 100 characters.",
+      });
+    }
+
+    const broker = await brokerStore.findByEmail(oldEmail);
+    if (!broker) {
+      return response.status(404).json({ error: "Broker not found." });
+    }
+    if (email !== oldEmail && await brokerStore.findByEmail(email)) {
+      return response.status(409).json({ error: "A broker with that email already exists." });
+    }
+
+    const updatedBroker = { name, email, phone, company, license };
+    try {
+      if (!(await brokerStore.updateByEmail(oldEmail, updatedBroker))) {
+        return response.status(404).json({ error: "Broker not found." });
+      }
+    } catch (error) {
+      if (error.code === 11000) {
+        return response.status(409).json({ error: "A broker with that email already exists." });
+      }
+      throw error;
+    }
+
+    await propertyStore.updateBrokerProfile(oldEmail, updatedBroker);
+    await reservationStore.updateBrokerProfile(oldEmail, updatedBroker);
+    return response.json({ broker: updatedBroker });
+  });
+
+  app.delete("/api/admin/brokers/:email", requireAdmin, async (request, response) => {
+    const email = request.params.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return response.status(400).json({ error: "Invalid broker email." });
+    }
+    if (!(await brokerStore.findByEmail(email))) {
+      return response.status(404).json({ error: "Broker not found." });
+    }
+
+    const propertyIds = await propertyStore.removeByBrokerEmail(email);
+    await reservationStore.removeByBroker(email, propertyIds);
+    await ratingStore.removeForPropertyIds(propertyIds);
+    await brokerStore.removeByEmail(email);
+    return response.json({
+      message: "Broker and all associated listings and records deleted.",
+      propertyIds,
+    });
   });
 
   app.get("/api/admin/ratings", requireAdmin, async (_request, response) => {

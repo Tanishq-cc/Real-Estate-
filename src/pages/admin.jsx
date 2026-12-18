@@ -42,6 +42,14 @@ const emptyProperty = {
   brokerCompany: "",
 };
 
+const emptyBroker = {
+  name: "",
+  email: "",
+  phone: "",
+  company: "",
+  license: "",
+};
+
 async function compressPhoto(file) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     throw new Error("Please select a JPG, PNG, or WebP image.");
@@ -98,6 +106,10 @@ function Admin() {
   const [ratings, setRatings] = useState([]);
   const [savingProperty, setSavingProperty] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
+  const [editingBrokerEmail, setEditingBrokerEmail] = useState(null);
+  const [brokerForm, setBrokerForm] = useState(emptyBroker);
+  const [savingBroker, setSavingBroker] = useState(false);
+  const [deletingBrokerEmail, setDeletingBrokerEmail] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -124,7 +136,7 @@ function Admin() {
           throw new Error(reservationResult.error || "Could not load reservations.");
         }
         const brokerResponse = await fetch(
-          apiUrl("/api/admin/properties?action=brokers"),
+          apiUrl("/api/admin/brokers"),
           { credentials: "include" }
         );
         const brokerResult = await brokerResponse.json();
@@ -274,6 +286,110 @@ function Admin() {
       setMessage(result.message);
     } catch (requestError) {
       setError(requestError.message || "Could not delete property.");
+    }
+  };
+
+  const editBroker = (broker) => {
+    setEditingBrokerEmail(broker.email);
+    setBrokerForm({
+      name: broker.name || "",
+      email: broker.email || "",
+      phone: broker.phone || "",
+      company: broker.company || "",
+      license: broker.license || "",
+    });
+    setError("");
+    setMessage("");
+  };
+
+  const saveBroker = async (event) => {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    setSavingBroker(true);
+    try {
+      const response = await fetch(
+        apiUrl(`/api/admin/brokers?email=${encodeURIComponent(editingBrokerEmail)}`),
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(brokerForm),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update broker.");
+
+      const oldEmail = editingBrokerEmail.toLowerCase();
+      const updatedBroker = result.broker;
+      setBrokers((current) => current.map((broker) =>
+        broker.email.toLowerCase() === oldEmail ? updatedBroker : broker
+      ));
+      setProperties((current) => current.map((property) =>
+        property.brokerEmail?.toLowerCase() === oldEmail
+          ? {
+            ...property,
+            brokerEmail: updatedBroker.email,
+            broker: updatedBroker,
+          }
+          : property
+      ));
+      setReservations((current) => current.map((reservation) =>
+        reservation.broker?.email?.toLowerCase() === oldEmail
+          ? { ...reservation, broker: updatedBroker }
+          : reservation
+      ));
+      setEditingBrokerEmail(null);
+      setBrokerForm(emptyBroker);
+      setMessage(
+        "Broker details updated. The broker will need to sign in again if their email changed."
+      );
+    } catch (requestError) {
+      setError(requestError.message || "Could not update broker.");
+    } finally {
+      setSavingBroker(false);
+    }
+  };
+
+  const deleteBroker = async (email) => {
+    if (!window.confirm(
+      `Permanently delete ${email}, their property listings, ratings, and reservation history?`
+    )) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    setDeletingBrokerEmail(email);
+    try {
+      const response = await fetch(
+        apiUrl(`/api/admin/brokers?email=${encodeURIComponent(email)}`),
+        { method: "DELETE", credentials: "include" }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not delete broker.");
+
+      const deletedEmail = email.toLowerCase();
+      const deletedPropertyIds = new Set((result.propertyIds || []).map(Number));
+      setBrokers((current) => current.filter(
+        (broker) => broker.email.toLowerCase() !== deletedEmail
+      ));
+      setProperties((current) => current.filter((property) =>
+        property.brokerEmail?.toLowerCase() !== deletedEmail &&
+        property.broker?.email?.toLowerCase() !== deletedEmail &&
+        !deletedPropertyIds.has(Number(property.id))
+      ));
+      setReservations((current) => current.filter((reservation) =>
+        reservation.broker?.email?.toLowerCase() !== deletedEmail &&
+        !deletedPropertyIds.has(Number(reservation.propertyId))
+      ));
+      setRatings((current) => current.filter(
+        (rating) => !deletedPropertyIds.has(Number(rating.propertyId))
+      ));
+      setMessage(result.message);
+    } catch (requestError) {
+      setError(requestError.message || "Could not delete broker.");
+    } finally {
+      setDeletingBrokerEmail(null);
     }
   };
 
@@ -553,16 +669,109 @@ function Admin() {
             <p>No broker accounts registered yet.</p>
           ) : brokers.map((broker) => (
             <article key={broker.email}>
-              <div>
-                <span>Broker profile</span>
-                <h3>{broker.name}</h3>
-                <p>{broker.company || "Independent broker"} · {broker.license || "License not provided"}</p>
-                <small>{broker.email} · {broker.phone}</small>
-              </div>
-              <div className="admin-reservation-actions">
-                <a href={`mailto:${broker.email}`}>Email broker</a>
-                <a href={`tel:${broker.phone}`}>Call broker</a>
-              </div>
+              {editingBrokerEmail === broker.email ? (
+                <form className="admin-broker-edit-form" onSubmit={saveBroker}>
+                  <div className="admin-broker-edit-grid">
+                    <label>
+                      Name
+                      <input
+                        name="name"
+                        value={brokerForm.name}
+                        onChange={(event) => setBrokerForm({
+                          ...brokerForm,
+                          name: event.target.value,
+                        })}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Email
+                      <input
+                        name="email"
+                        type="email"
+                        value={brokerForm.email}
+                        onChange={(event) => setBrokerForm({
+                          ...brokerForm,
+                          email: event.target.value,
+                        })}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Phone
+                      <input
+                        name="phone"
+                        type="tel"
+                        value={brokerForm.phone}
+                        onChange={(event) => setBrokerForm({
+                          ...brokerForm,
+                          phone: event.target.value,
+                        })}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Company
+                      <input
+                        name="company"
+                        value={brokerForm.company}
+                        onChange={(event) => setBrokerForm({
+                          ...brokerForm,
+                          company: event.target.value,
+                        })}
+                      />
+                    </label>
+                    <label>
+                      License
+                      <input
+                        name="license"
+                        value={brokerForm.license}
+                        onChange={(event) => setBrokerForm({
+                          ...brokerForm,
+                          license: event.target.value,
+                        })}
+                      />
+                    </label>
+                  </div>
+                  <div className="admin-reservation-actions">
+                    <button type="submit" disabled={savingBroker}>
+                      {savingBroker ? "Saving..." : "Save changes"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingBrokerEmail(null);
+                        setBrokerForm(emptyBroker);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div>
+                    <span>Broker profile</span>
+                    <h3>{broker.name}</h3>
+                    <p>{broker.company || "Independent broker"} · {broker.license || "License not provided"}</p>
+                    <small>{broker.email} · {broker.phone}</small>
+                  </div>
+                  <div className="admin-reservation-actions">
+                    <a href={`mailto:${broker.email}`}>Email broker</a>
+                    <a href={`tel:${broker.phone}`}>Call broker</a>
+                    <button type="button" onClick={() => editBroker(broker)}>Edit</button>
+                    <button
+                      type="button"
+                      className="danger"
+                      disabled={deletingBrokerEmail === broker.email}
+                      onClick={() => deleteBroker(broker.email)}
+                    >
+                      <Trash2 size={16} />
+                      {deletingBrokerEmail === broker.email ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
+                </>
+              )}
             </article>
           ))}
         </section>
