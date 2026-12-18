@@ -347,7 +347,7 @@ test("logs in a broker with a dedicated broker account", async () => {
   });
   assert.equal(wrongResponse.status, 401);
 
-  const loginResponse = await post("/api/broker/login", {
+  const loginResponse = await post("/api/broker?action=login", {
     email: "BROKER@example.com",
     password: "broker-password-123",
   });

@@ -13,6 +13,15 @@ const MAX_PROPERTY_IMAGE_SIZE = 10 * 1024 * 1024;
 const SESSION_COOKIE = "estatehub_session";
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 const REMEMBERED_SESSION_DURATION_MS = 30 * SESSION_DURATION_MS;
+const BROKER_ACTIONS = new Set([
+  "login",
+  "signup",
+  "properties",
+  "reservations",
+  "profile",
+  "ratings",
+  "reservation-status",
+]);
 const propertyImageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_PROPERTY_IMAGE_SIZE, files: 1 },
@@ -83,6 +92,21 @@ export function createApp({
   app.use(cors({ origin: clientOrigin, credentials: true }));
   app.use(express.json({ limit: "4mb" }));
   app.use(cookieParser());
+  app.use((request, _response, next) => {
+    const brokerUrl = new URL(request.url, "http://localhost");
+    const action = brokerUrl.searchParams.get("action");
+    if (brokerUrl.pathname !== "/api/broker" || !BROKER_ACTIONS.has(action)) {
+      return next();
+    }
+
+    let path = `/api/broker/${action}`;
+    if (action === "reservations" && request.method === "DELETE") {
+      const id = brokerUrl.searchParams.get("id");
+      if (id) path += `/${encodeURIComponent(id)}`;
+    }
+    request.url = path;
+    return next();
+  });
 
   const signupLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
