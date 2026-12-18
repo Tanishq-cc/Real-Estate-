@@ -33,6 +33,8 @@ function PropertyDetails() {
   const { id } = useParams();
   const [property, setProperty] = useState(null);
   const [error, setError] = useState("");
+  const [dataNotice, setDataNotice] = useState("");
+  const [isSampleListing, setIsSampleListing] = useState(false);
   const [showReservation, setShowReservation] = useState(false);
   const [reservation, setReservation] = useState({
     name: "",
@@ -42,11 +44,13 @@ function PropertyDetails() {
   });
   const [reservationMessage, setReservationMessage] = useState("");
   const [reservationError, setReservationError] = useState("");
+  const [reservationSubmitting, setReservationSubmitting] = useState(false);
   const [rating, setRating] = useState(0);
   const [ratingName, setRatingName] = useState("");
   const [ratingReview, setRatingReview] = useState("");
   const [ratingMessage, setRatingMessage] = useState("");
   const [ratingError, setRatingError] = useState("");
+  const [ratingSubmitting, setRatingSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -58,16 +62,34 @@ function PropertyDetails() {
         if (!response.ok) {
           throw new Error(result.error || "Could not load property.");
         }
-        const properties = result.properties.length > 0
-          ? result.properties
-          : fallbackProperties;
+        const isFallback = result.properties.length === 0;
+        const properties = isFallback ? fallbackProperties : result.properties;
         const selected = properties.find((item) => String(item.id) === String(id));
         if (!selected) {
           throw new Error("Property not found.");
         }
-        if (active) setProperty(selected);
+        if (active) {
+          setProperty(selected);
+          setIsSampleListing(isFallback);
+          setDataNotice(
+            isFallback
+              ? "No live listings are available right now. This is a sample listing."
+              : ""
+          );
+        }
       } catch (requestError) {
-        if (active) setError(requestError.message || "Could not load property.");
+        const sampleProperty = fallbackProperties.find(
+          (item) => String(item.id) === String(id)
+        );
+        if (active && sampleProperty) {
+          setProperty(sampleProperty);
+          setIsSampleListing(true);
+          setDataNotice(
+            "Live property details are unavailable. This sample listing is for browsing only."
+          );
+        } else if (active) {
+          setError(requestError.message || "Could not load property.");
+        }
       }
     }
 
@@ -105,6 +127,7 @@ function PropertyDetails() {
     event.preventDefault();
     setReservationError("");
     setReservationMessage("");
+    setReservationSubmitting(true);
     try {
       const response = await fetch(apiUrl(`/api/properties/${property.id}/reserve`), {
         method: "POST",
@@ -117,6 +140,8 @@ function PropertyDetails() {
       setReservation({ name: "", email: "", phone: "", message: "" });
     } catch (requestError) {
       setReservationError(requestError.message || "Could not reserve property.");
+    } finally {
+      setReservationSubmitting(false);
     }
   };
 
@@ -124,9 +149,10 @@ function PropertyDetails() {
     event.preventDefault();
     setRatingError("");
     setRatingMessage("");
+    setRatingSubmitting(true);
     try {
       const response = await fetch(
-        apiUrl(`/api/properties/${property.id}/reserve?action=rate`),
+        apiUrl(`/api/properties/${property.id}/rate`),
         {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -151,6 +177,8 @@ function PropertyDetails() {
       setRatingReview("");
     } catch (requestError) {
       setRatingError(requestError.message || "Could not submit rating.");
+    } finally {
+      setRatingSubmitting(false);
     }
   };
 
@@ -175,7 +203,10 @@ function PropertyDetails() {
 
       <section className="property-details-content">
         <div className="property-details-main">
-          <p className="tag">PREMIUM PROPERTY</p>
+          {dataNotice && (
+            <p className="listing-service-notice" role="status">{dataNotice}</p>
+          )}
+          <p className="tag">{isSampleListing ? "SAMPLE PROPERTY" : "PREMIUM PROPERTY"}</p>
           {property.ratingCount > 0 && (
             <div className="property-rating-summary">
               <Star size={18} fill="currentColor" />
@@ -246,7 +277,11 @@ function PropertyDetails() {
 
           <form className="property-rating-form" onSubmit={submitRating}>
             <h3>Rate this property</h3>
-            <p>Share your experience with other EstateHub users.</p>
+            <p>
+              {isSampleListing
+                ? "Ratings are unavailable for sample listings."
+                : "Share your experience with other EstateHub users."}
+            </p>
             {ratingError && <span className="rating-error">{ratingError}</span>}
             {ratingMessage && <span className="rating-success">{ratingMessage}</span>}
             <div className="property-rating-stars" aria-label="Choose rating">
@@ -255,15 +290,25 @@ function PropertyDetails() {
                   type="button"
                   key={value}
                   aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                  disabled={isSampleListing}
                   onClick={() => setRating(value)}
                 >
                   <Star size={25} fill={value <= rating ? "currentColor" : "none"} />
                 </button>
               ))}
             </div>
-            <label>Your name<input value={ratingName} onChange={(e) => setRatingName(e.target.value)} required /></label>
-            <label>Review<textarea value={ratingReview} onChange={(e) => setRatingReview(e.target.value)} rows="3" maxLength="1000" placeholder="Tell other users about this property..." /></label>
-            <button type="submit" disabled={rating === 0}>Submit rating</button>
+            <label>Your name<input value={ratingName} onChange={(e) => setRatingName(e.target.value)} required disabled={isSampleListing} /></label>
+            <label>Review<textarea value={ratingReview} onChange={(e) => setRatingReview(e.target.value)} rows="3" maxLength="1000" placeholder="Tell other users about this property..." disabled={isSampleListing} /></label>
+            <button
+              type="submit"
+              disabled={rating === 0 || isSampleListing || ratingSubmitting}
+            >
+              {isSampleListing
+                ? "Ratings unavailable for sample listings"
+                : ratingSubmitting
+                  ? "Submitting rating..."
+                  : "Submit rating"}
+            </button>
           </form>
 
           <section className="property-review-list" aria-label="Visitor ratings and reviews">
@@ -288,20 +333,29 @@ function PropertyDetails() {
         </div>
 
         <aside className="property-details-price-card">
-          <span>Property price</span>
+          <span>{isSampleListing ? "Sample listing price" : "Property price"}</span>
           <strong>{formatPrice(property)}</strong>
           {property.reservationCount > 0 && (
             <p className="property-reservation-count">
               {property.reservationCount} reservation{property.reservationCount === 1 ? "" : "s"} received
             </p>
           )}
-          <p><ShieldCheck size={17} /> Verified EstateHub listing</p>
+          <p>
+            <ShieldCheck size={17} />
+            {isSampleListing ? "Sample listing — not live inventory" : "Verified EstateHub listing"}
+          </p>
           <button
             type="button"
             className="property-reserve-button"
+            disabled={isSampleListing}
             onClick={() => setShowReservation((visible) => !visible)}
           >
-            <CalendarCheck size={18} /> {showReservation ? "Close reservation" : "Reserve property"}
+            <CalendarCheck size={18} />
+            {isSampleListing
+              ? "Reservations unavailable"
+              : showReservation
+                ? "Close reservation"
+                : "Reserve property"}
           </button>
           {showReservation && (
             <form className="property-reservation-form" onSubmit={submitReservation}>
@@ -313,7 +367,9 @@ function PropertyDetails() {
               <label>Email<input name="email" type="email" value={reservation.email} onChange={updateReservation} required /></label>
               <label>Phone<input name="phone" type="tel" value={reservation.phone} onChange={updateReservation} required /></label>
               <label>Message<textarea name="message" value={reservation.message} onChange={updateReservation} rows="3" placeholder="Preferred viewing date or questions..." /></label>
-              <button type="submit">Send reservation request</button>
+              <button type="submit" disabled={reservationSubmitting}>
+                {reservationSubmitting ? "Sending request..." : "Send reservation request"}
+              </button>
             </form>
           )}
           {property.broker ? (

@@ -26,6 +26,7 @@ import FAQ, { HomeFAQ } from "./pages/faq";
 import PropertyDetails from "./pages/property-details";
 import { apiUrl } from "./api";
 import heroVideo from "./video/luxury-house-with-swimming-pool-at-night.mp4";
+import fallbackProperties from "./data/properties";
 
 function formatPrice(property) {
   if (property.purpose === "Rent") {
@@ -36,7 +37,7 @@ function formatPrice(property) {
 
 function Home() {
   const navigate = useNavigate();
-  const [properties, setProperties] = useState([]);
+  const [properties, setProperties] = useState(fallbackProperties);
   const [propertiesError, setPropertiesError] = useState("");
   const [searchLocation, setSearchLocation] = useState("");
   const [searchType, setSearchType] = useState("");
@@ -55,9 +56,9 @@ function Home() {
         if (active) {
           setProperties(result.properties);
         }
-      } catch (requestError) {
+      } catch {
         if (active) {
-          setPropertiesError(requestError.message || "Could not load properties.");
+          setPropertiesError("Live listings are unavailable; browsing sample properties instead.");
         }
       }
     }
@@ -181,6 +182,12 @@ function Home() {
         </div>
       </section>
 
+      {propertiesError && (
+        <p className="listing-service-notice" role="status">
+          {propertiesError}
+        </p>
+      )}
+
       <section className="premium-experience">
         <div>
           <span className="premium-kicker">THE ESTATEHUB STANDARD</span>
@@ -249,9 +256,7 @@ function Home() {
           <Link to="/properties">View All Properties →</Link>
         </div>
 
-        {propertiesError ? (
-          <p className="auth-message auth-error" role="alert">{propertiesError}</p>
-        ) : properties.length > 0 ? (
+        {properties.length > 0 ? (
           <div className="property-grid">
             {[...properties]
               .sort((a, b) => (b.ratingAverage || 0) - (a.ratingAverage || 0))
@@ -356,6 +361,20 @@ function LiveShowcase() {
   );
 }
 
+function NotFound() {
+  return (
+    <main className="not-found-page">
+      <span>404 · PAGE NOT FOUND</span>
+      <h1>This address has moved.</h1>
+      <p>Let’s get you back to finding a place that feels like home.</p>
+      <div>
+        <Link to="/">Return home</Link>
+        <Link to="/properties">Explore properties</Link>
+      </div>
+    </main>
+  );
+}
+
 function App() {
   return (
     <>
@@ -380,7 +399,7 @@ function App() {
           <Route path="/broker-profile" element={<BrokerProfile />} />
           <Route path="/broker" element={<Broker />} />
           <Route path="/live" element={<LiveShowcase />} />
-          <Route path="*" element={<Home />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         <Footer />
       </BrowserRouter>

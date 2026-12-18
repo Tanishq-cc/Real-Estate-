@@ -16,7 +16,7 @@ test("renders the home page", async () => {
         bedrooms: 4,
         bathrooms: 3,
         area: 2500,
-        image: "https://example.com/villa.jpg",
+        image: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
       }],
     }),
   });
@@ -25,7 +25,7 @@ test("renders the home page", async () => {
   render(<App />);
 
   expect(
-    screen.getByRole("heading", { name: /find a place/i })
+    screen.getByRole("heading", { level: 1, name: /find a place/i })
   ).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Admin Added Villa" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: /Exceptional homes/i })).toBeInTheDocument();
@@ -38,8 +38,42 @@ test("renders the properties page", () => {
   render(<App />);
 
   expect(
-    screen.getByRole("heading", { name: /find your perfect property/i })
+    screen.getByRole("heading", { name: /find your next place to belong/i })
   ).toBeInTheDocument();
+});
+
+test("home search applies location, type, and purpose filters", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ properties: [] }),
+  });
+
+  try {
+    window.history.pushState({}, "", "/");
+    render(<App />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search by city or location" }), {
+      target: { value: "Delhi" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Property type" }), {
+      target: { value: "Apartment" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Buy or rent" }), {
+      target: { value: "Rent" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(await screen.findByRole("heading", {
+      name: "Find your next place to belong.",
+    })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Filter by city or location" })).toHaveValue("Delhi");
+    expect(screen.getByRole("combobox", { name: "Buy or rent" })).toHaveValue("Rent");
+    expect(screen.getByRole("combobox", { name: "Property type" })).toHaveValue("Apartment");
+    expect(window.location.search).toContain("location=Delhi");
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test("renders the signup page", () => {
@@ -289,7 +323,7 @@ test("opens a property details page", async () => {
         bedrooms: 4,
         bathrooms: 3,
         area: 2800,
-        image: "https://example.com/villa.jpg",
+        image: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
         address: "22 Garden Road, Jaipur",
         description: "A premium garden villa with elegant interiors.",
         yearBuilt: 2024,
@@ -322,6 +356,141 @@ test("opens a property details page", async () => {
       "href",
       "tel:+91-9876543210"
     );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("submits property ratings to the supported rating endpoint", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        properties: [{
+          id: 42,
+          title: "Premium Garden Villa",
+          location: "Jaipur",
+          purpose: "Buy",
+          type: "Villa",
+          price: 15000000,
+          bedrooms: 4,
+          bathrooms: 3,
+          area: 2800,
+          image: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
+          ratings: [],
+        }],
+      }),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        message: "Thank you for rating this property.",
+        ratingAverage: 5,
+        ratingCount: 1,
+        rating: {
+          name: "Test User",
+          rating: 5,
+          review: "Beautiful home.",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+    });
+
+  try {
+    window.history.pushState({}, "", "/properties/42");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Premium Garden Villa" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "5 stars" }));
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Test User" } });
+    fireEvent.change(screen.getByLabelText("Review"), { target: { value: "Beautiful home." } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit rating" }));
+
+    expect(await screen.findByText("Thank you for rating this property.")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      "http://localhost:4000/api/properties/42/rate",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          name: "Test User",
+          rating: 5,
+          review: "Beautiful home.",
+        }),
+      })
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("sends a property reservation request without requiring login", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        properties: [{
+          id: 42,
+          title: "Premium Garden Villa",
+          location: "Jaipur",
+          purpose: "Buy",
+          type: "Villa",
+          price: 15000000,
+          bedrooms: 4,
+          bathrooms: 3,
+          area: 2800,
+          image: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
+        }],
+      }),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: "Property reservation request sent." }),
+    });
+
+  try {
+    window.history.pushState({}, "", "/properties/42");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Premium Garden Villa" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reserve property" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Test User" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "test@example.com" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+91 9876543210" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reservation request" }));
+
+    expect(await screen.findByText("Property reservation request sent.")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      "http://localhost:4000/api/properties/42/reserve",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          name: "Test User",
+          email: "test@example.com",
+          phone: "+91 9876543210",
+          message: "",
+        }),
+      })
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("shows sample property details when live listings are unavailable", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockRejectedValue(new Error("Service unavailable."));
+
+  try {
+    window.history.pushState({}, "", "/properties/1");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Luxury Modern Villa" })).toBeInTheDocument();
+    expect(screen.getByText(/sample listing is for browsing only/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reservations unavailable" })).toBeDisabled();
   } finally {
     global.fetch = originalFetch;
   }

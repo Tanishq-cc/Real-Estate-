@@ -8,6 +8,7 @@ import { apiUrl } from "../api";
 function Properties() {
   const [searchParams] = useSearchParams();
   const [properties, setProperties] = useState(fallbackProperties);
+  const [dataNotice, setDataNotice] = useState("");
   const [search, setSearch] = useState(searchParams.get("location") || "");
   const [purpose, setPurpose] = useState(
     ["Buy", "Rent"].includes(searchParams.get("purpose"))
@@ -32,11 +33,19 @@ function Properties() {
         if (!response.ok) {
           throw new Error(result.error || "Could not load properties.");
         }
-        if (active && result.properties.length > 0) {
-          setProperties(result.properties);
+        if (active) {
+          if (result.properties.length > 0) {
+            setProperties(result.properties);
+            setDataNotice("");
+          } else {
+            setProperties(fallbackProperties);
+            setDataNotice("No live listings are available right now. Showing sample properties.");
+          }
         }
       } catch {
-        // Keep the built-in listings available when the API is unavailable.
+        if (active) {
+          setDataNotice("Live listings are unavailable. Showing sample properties for browsing.");
+        }
       }
     }
 
@@ -88,6 +97,7 @@ function Properties() {
         />
 
         <select
+          aria-label="Buy or rent"
           value={purpose}
           onChange={(e) => setPurpose(e.target.value)}
         >
@@ -97,6 +107,7 @@ function Properties() {
         </select>
 
         <select
+          aria-label="Property type"
           value={type}
           onChange={(e) => setType(e.target.value)}
         >
@@ -107,6 +118,7 @@ function Properties() {
         </select>
 
         <select
+          aria-label="Maximum price"
           value={maxPrice}
           onChange={(e) => setMaxPrice(Number(e.target.value))}
         >
@@ -119,6 +131,10 @@ function Properties() {
       </div>
 
       {/* PROPERTY LIST */}
+
+      {dataNotice && (
+        <p className="listing-service-notice" role="status">{dataNotice}</p>
+      )}
 
       <h2 className="result-heading">
         Available Properties ({filteredProperties.length})

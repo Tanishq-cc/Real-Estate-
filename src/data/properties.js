@@ -63,7 +63,7 @@ const properties = [
     id: 6,
     title: "Oxford Residency",
     location: "Kaithal",
-    price: 3450000,
+    price: 34500,
     type: "Villa",
     purpose: "Rent",
     bedrooms: 4,

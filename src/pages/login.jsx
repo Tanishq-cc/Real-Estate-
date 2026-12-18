@@ -69,8 +69,9 @@ function Login() {
           {success && <p className="auth-message auth-success" role="status">{success}</p>}
 
           <form onSubmit={handleLogin}>
-            <label>Email Address</label>
+            <label htmlFor="login-email">Email Address</label>
             <input
+              id="login-email"
               type="email"
               placeholder="Enter your email"
               value={email}
@@ -82,9 +83,10 @@ function Login() {
               required
             />
 
-            <label>Password</label>
+            <label htmlFor="login-password">Password</label>
             <div className="password-field">
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
                 value={password}
@@ -98,6 +100,7 @@ function Login() {
 
               <button
                 type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? <EyeOff /> : <Eye />}
@@ -113,7 +116,6 @@ function Login() {
                 />{" "}
                 Remember me
               </label>
-              <Link to="/login">Forgot password?</Link>
             </div>
 
             <button type="submit" className="auth-submit">

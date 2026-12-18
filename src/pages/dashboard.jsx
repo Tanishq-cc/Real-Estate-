@@ -27,6 +27,7 @@ function Dashboard() {
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
   const [properties, setProperties] = useState(fallbackProperties);
+  const [propertyNotice, setPropertyNotice] = useState("");
   const featuredProperties = properties.slice(0, 3);
   const featuredProperty = featuredProperties[0];
 
@@ -75,11 +76,18 @@ function Dashboard() {
         if (!response.ok) {
           throw new Error(result.error || "Could not load properties.");
         }
-        if (active && result.properties.length > 0) {
-          setProperties(result.properties);
+        if (active) {
+          if (result.properties.length > 0) {
+            setProperties(result.properties);
+            setPropertyNotice("");
+          } else {
+            setPropertyNotice("No live listings are available. Showing sample properties.");
+          }
         }
       } catch {
-        // Keep the built-in listings available when the API is unavailable.
+        if (active) {
+          setPropertyNotice("Live listings are unavailable. Showing sample properties for browsing.");
+        }
       }
     }
 
@@ -180,6 +188,10 @@ function Dashboard() {
                 <Link to="/properties">View all properties <ArrowRight size={17} /></Link>
               </div>
 
+              {propertyNotice && (
+                <p className="listing-service-notice" role="status">{propertyNotice}</p>
+              )}
+
               <div className="dashboard-property-grid">
                 {featuredProperties.map((property) => (
                   <article className="dashboard-property-card" key={property.id}>
@@ -198,6 +210,12 @@ function Dashboard() {
                         <span><Bath size={16} /> {property.bathrooms} baths</span>
                         <span><Maximize2 size={15} /> {property.area} sq.ft.</span>
                       </div>
+                      <Link
+                        className="dashboard-property-cta"
+                        to={`/properties/${property.id}`}
+                      >
+                        Explore this home <ArrowRight size={16} />
+                      </Link>
                     </div>
                   </article>
                 ))}

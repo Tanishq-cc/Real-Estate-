@@ -138,8 +138,9 @@ function Signup() {
             <form onSubmit={handleSignup}>
               {!otpSent ? (
                 <>
-                  <label>Full Name</label>
+                  <label htmlFor="signup-name">Full Name</label>
                   <input
+                    id="signup-name"
                     type="text"
                     name="name"
                     placeholder="Enter your full name"
@@ -149,8 +150,9 @@ function Signup() {
                     required
                   />
 
-                  <label>Email Address</label>
+                  <label htmlFor="signup-email">Email Address</label>
                   <input
+                    id="signup-email"
                     type="email"
                     name="email"
                     placeholder="Enter your email"
@@ -159,9 +161,10 @@ function Signup() {
                     required
                   />
 
-                  <label>Password</label>
+                  <label htmlFor="signup-password">Password</label>
                   <div className="password-field">
                     <input
+                      id="signup-password"
                       type={showPassword ? "text" : "password"}
                       name="password"
                       placeholder="Create password"
@@ -174,14 +177,16 @@ function Signup() {
 
                     <button
                       type="button"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
                       onClick={() => setShowPassword(!showPassword)}
                     >
                       {showPassword ? <EyeOff /> : <Eye />}
                     </button>
                   </div>
 
-                  <label>Confirm Password</label>
+                  <label htmlFor="signup-confirm-password">Confirm Password</label>
                   <input
+                    id="signup-confirm-password"
                     type="password"
                     name="confirmPassword"
                     placeholder="Confirm your password"

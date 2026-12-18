@@ -11,8 +11,6 @@ function Navbar() {
         <Link to="/">Home</Link>
         <Link to="/properties">Properties</Link>
         <a href="/#faq">FAQ</a>
-        <Link to="/about">About</Link>
-        <Link to="/contact">Contact</Link>
       </div>
 
       <Link className="nav-button" to="/login">
