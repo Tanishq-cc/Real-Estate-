@@ -74,8 +74,8 @@ function Home() {
           <Link to="/properties">Properties</Link>
           <Link to="/login">Login</Link>
           <Link to="/signup">Sign Up</Link>
-          <Link className="broker-nav-link" to="/broker-profile">
-            <KeyRound size={17} /> Broker Details
+          <Link className="broker-nav-link" to="/broker-login">
+            <KeyRound size={17} /> Become A Broker
           </Link>
         </div>
         <Link className="nav-button" to="/properties">Get Started</Link>
@@ -373,7 +373,7 @@ function Footer() {
           <Link to="/login">Login</Link>
           <Link to="/signup">Sign Up</Link>
           <Link to="/admin-login">Admin Login</Link>
-          <Link to="/broker-profile">Broker Details</Link>
+          <Link to="/broker-login">Become A Broker</Link>
         </div>
 
         <div className="site-footer-contact">

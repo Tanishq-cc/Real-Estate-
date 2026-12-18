@@ -96,6 +96,7 @@ function Admin() {
   const [imageMode, setImageMode] = useState("url");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [reservations, setReservations] = useState([]);
+  const [brokers, setBrokers] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -118,7 +119,21 @@ function Admin() {
           }
         );
         const reservationResult = await reservationResponse.json();
-        if (reservationResponse.ok && active) setReservations(reservationResult.reservations);
+        if (!reservationResponse.ok) {
+          throw new Error(reservationResult.error || "Could not load reservations.");
+        }
+        const brokerResponse = await fetch(
+          apiUrl("/api/admin/properties?action=brokers"),
+          { credentials: "include" }
+        );
+        const brokerResult = await brokerResponse.json();
+        if (!brokerResponse.ok) {
+          throw new Error(brokerResult.error || "Could not load broker profiles.");
+        }
+        if (active) {
+          setReservations(reservationResult.reservations);
+          setBrokers(brokerResult.brokers);
+        }
       } catch (requestError) {
         if (active) {
           setProperties(fallbackProperties);
@@ -458,6 +473,26 @@ function Admin() {
                 >
                   <Trash2 size={16} /> Delete
                 </button>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section className="admin-reservations admin-brokers">
+          <h2>Registered brokers ({brokers.length})</h2>
+          {brokers.length === 0 ? (
+            <p>No broker accounts registered yet.</p>
+          ) : brokers.map((broker) => (
+            <article key={broker.email}>
+              <div>
+                <span>Broker profile</span>
+                <h3>{broker.name}</h3>
+                <p>{broker.company || "Independent broker"} · {broker.license || "License not provided"}</p>
+                <small>{broker.email} · {broker.phone}</small>
+              </div>
+              <div className="admin-reservation-actions">
+                <a href={`mailto:${broker.email}`}>Email broker</a>
+                <a href={`tel:${broker.phone}`}>Call broker</a>
               </div>
             </article>
           ))}

@@ -2,7 +2,7 @@ const handleApiRequest = require("./_handler.cjs");
 
 module.exports = async function handleBrokerRequest(request, response) {
   const action = new URL(request.url, "http://localhost").searchParams.get("action");
-  if (!["login", "properties", "users", "reservations", "profile", "reservation-status"].includes(action)) {
+  if (!["login", "signup", "properties", "users", "reservations", "profile", "reservation-status"].includes(action)) {
     response.statusCode = 404;
     response.end("Broker endpoint not found.");
     return;

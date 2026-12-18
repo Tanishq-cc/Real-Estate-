@@ -10,8 +10,9 @@ import {
 import { apiUrl } from "../api";
 
 function BrokerProfile() {
-  const [broker, setBroker] = useState(null);
+  const [brokers, setBrokers] = useState([]);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -20,9 +21,15 @@ function BrokerProfile() {
         const response = await fetch(apiUrl("/api/broker?action=profile"));
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Could not load broker details.");
-        if (active) setBroker(result.broker);
+        if (active) {
+          setBrokers(result.brokers || []);
+          setLoaded(true);
+        }
       } catch (requestError) {
-        if (active) setError(requestError.message || "Could not load broker details.");
+        if (active) {
+          setError(requestError.message || "Could not load broker details.");
+          setLoaded(true);
+        }
       }
     }
     load();
@@ -33,7 +40,7 @@ function BrokerProfile() {
     <main className="broker-profile-page">
       <nav className="broker-profile-nav">
         <Link to="/" className="auth-logo"><Home size={26} /> EstateHub</Link>
-        <Link to="/broker-login">Broker login</Link>
+        <Link to="/broker-login">Become a broker</Link>
       </nav>
       <section className="broker-profile-hero">
         <div className="broker-profile-copy">
@@ -44,8 +51,10 @@ function BrokerProfile() {
         <div className="broker-profile-card-large">
           {error ? (
             <p className="auth-message auth-error" role="alert">{error}</p>
-          ) : broker ? (
-            <>
+          ) : brokers.length > 0 ? (
+            <div className="broker-profile-list">
+            {brokers.map((broker) => (
+              <article key={broker.email}>
               <div className="broker-profile-avatar">
                 <BriefcaseBusiness size={34} />
               </div>
@@ -64,9 +73,11 @@ function BrokerProfile() {
                   Chat on WhatsApp
                 </a>
               </div>
-            </>
+              </article>
+            ))}
+            </div>
           ) : (
-            <p>Loading broker details...</p>
+            <p>{loaded ? "Broker profiles will appear here as they join EstateHub." : "Loading broker details..."}</p>
           )}
         </div>
       </section>

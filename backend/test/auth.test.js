@@ -5,6 +5,34 @@ import { createApp } from "../src/app.js";
 
 const users = new Map();
 const pendingSignups = new Map();
+const brokers = new Map([
+  ["broker@example.com", {
+    name: "Test Broker",
+    email: "broker@example.com",
+    phone: "+91-1234567890",
+    company: "EstateHub",
+    license: "Test License",
+    passwordHash: "hashed:broker-password-123",
+  }],
+]);
+const reservations = [
+  {
+    _id: "507f1f77bcf86cd799439012",
+    broker: { email: "broker@example.com" },
+    propertyTitle: "Broker's property",
+    name: "Interested User",
+    email: "interested@example.com",
+    phone: "+91-0000000000",
+  },
+  {
+    _id: "507f1f77bcf86cd799439013",
+    broker: { email: "anotherbroker@example.com" },
+    propertyTitle: "Another property",
+    name: "Another User",
+    email: "another-user@example.com",
+    phone: "+91-0000000001",
+  },
+];
 const sentMessages = [];
 let currentTime = 1_000_000;
 
@@ -75,9 +103,31 @@ const app = createApp({
     async remove() {},
     async listUsers() { return []; },
   },
+  brokerStore: {
+    async findByEmail(email) {
+      const broker = brokers.get(email);
+      if (!broker) return undefined;
+      const { passwordHash, ...profile } = broker;
+      return profile;
+    },
+    async findCredentialsByEmail(email) {
+      return brokers.get(email);
+    },
+    async create(broker) {
+      if (brokers.has(broker.email)) {
+        const error = new Error("Duplicate email");
+        error.code = 11000;
+        throw error;
+      }
+      brokers.set(broker.email, { ...broker });
+    },
+    async list() {
+      return [...brokers.values()].map(({ passwordHash, ...profile }) => profile);
+    },
+  },
   reservationStore: {
     async create() {},
-    async list() { return []; },
+    async list() { return reservations; },
   },
   ratingStore: {
     async create() {},
@@ -203,6 +253,12 @@ test("keeps admin authentication separate from user login", async () => {
     email: "admin@example.com",
     role: "admin",
   });
+
+  const brokerListResponse = await get("/api/admin/brokers", { Cookie: cookie });
+  assert.equal(brokerListResponse.status, 200);
+  const brokerList = await brokerListResponse.json();
+  assert.ok(brokerList.brokers.some((broker) => broker.email === "broker@example.com"));
+  assert.equal("passwordHash" in brokerList.brokers[0], false);
 });
 
 test("logs in a broker with a dedicated broker account", async () => {
@@ -223,6 +279,63 @@ test("logs in a broker with a dedicated broker account", async () => {
   const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
   assert.equal(sessionResponse.status, 200);
   assert.equal((await sessionResponse.json()).user.broker.name, "Test Broker");
+  const reservationsResponse = await get("/api/broker/reservations", {
+    Cookie: cookie,
+  });
+  const brokerReservations = await reservationsResponse.json();
+  assert.equal(brokerReservations.reservations.length, 1);
+  assert.equal(brokerReservations.reservations[0].email, "interested@example.com");
+});
+
+test("brokers can sign up, sign in, and appear in public profiles without password hashes", async () => {
+  const signupResponse = await post("/api/broker/signup", {
+    name: "New Broker",
+    email: "NEWBROKER@example.com",
+    phone: "+91-9876543210",
+    company: "New Realty",
+    license: "BR-123",
+    password: "new-broker-password",
+  });
+  assert.equal(signupResponse.status, 201);
+  assert.equal(brokers.get("newbroker@example.com").passwordHash, "hashed:new-broker-password");
+  assert.equal("passwordHash" in (await signupResponse.json()).broker, false);
+
+  const duplicateResponse = await post("/api/broker/signup", {
+    name: "New Broker",
+    email: "newbroker@example.com",
+    phone: "+91-9876543210",
+    password: "new-broker-password",
+  });
+  assert.equal(duplicateResponse.status, 409);
+
+  const loginResponse = await post("/api/broker/login", {
+    email: "newbroker@example.com",
+    password: "new-broker-password",
+  });
+  assert.equal(loginResponse.status, 200);
+  const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+
+  const profilesResponse = await get("/api/broker/profile");
+  const profiles = await profilesResponse.json();
+  const profile = profiles.brokers.find((item) => item.email === "newbroker@example.com");
+  assert.equal(profilesResponse.status, 200);
+  assert.equal(profile.name, "New Broker");
+  assert.equal("passwordHash" in profile, false);
+
+  const unrelatedReservationResponse = await post("/api/broker/reservation-status", {
+    id: reservations[0]._id,
+    status: "reserved",
+  });
+  assert.equal(unrelatedReservationResponse.status, 401);
+  const protectedResponse = await fetch(`${baseUrl}/api/broker/reservation-status`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookie,
+    },
+    body: JSON.stringify({ id: reservations[0]._id, status: "reserved" }),
+  });
+  assert.equal(protectedResponse.status, 404);
 });
 
 test("rejects repeated OTP requests during the resend cooldown", async () => {

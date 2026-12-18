@@ -456,6 +456,30 @@
   text-decoration: none;
 }
 
+.broker-mode-switch {
+  width: 100%;
+  margin-top: 10px;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.broker-profile-list {
+  display: grid;
+  gap: 16px;
+}
+
+.broker-profile-list article {
+  display: grid;
+  gap: 8px;
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .broker-page {
   min-height: 100vh;
   background: #f5f7fb;

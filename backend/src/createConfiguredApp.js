@@ -19,10 +19,6 @@ export async function createConfiguredApp() {
     "MONGODB_URI",
     "ADMIN_EMAIL",
     "ADMIN_PASSWORD",
-    "BROKER_EMAIL",
-    "BROKER_PASSWORD",
-    "BROKER_NAME",
-    "BROKER_PHONE",
   ];
   const missingEnvironment = requiredEnvironment.filter((key) => !process.env[key]);
 
@@ -37,9 +33,6 @@ export async function createConfiguredApp() {
   }
   if (process.env.ADMIN_PASSWORD.length < 12) {
     throw new Error("ADMIN_PASSWORD must be at least 12 characters long.");
-  }
-  if (process.env.BROKER_PASSWORD.length < 12) {
-    throw new Error("BROKER_PASSWORD must be at least 12 characters long.");
   }
   if (!/^mongodb(\+srv)?:\/\//.test(process.env.MONGODB_URI)) {
     throw new Error("MONGODB_URI must start with mongodb:// or mongodb+srv://.");
@@ -65,6 +58,10 @@ export async function createConfiguredApp() {
     uri: process.env.MONGODB_URI,
     database: process.env.MONGODB_DATABASE || undefined,
   });
+  await userStore.database.collection("brokers").createIndex(
+    { email: 1 },
+    { unique: true }
+  );
   const propertyStore = {
     async list() {
       const db = userStore.database;
@@ -98,6 +95,30 @@ export async function createConfiguredApp() {
           $set: { reservationStatus: "reserved" },
         }
       );
+    },
+  };
+  const brokerStore = {
+    async create(broker) {
+      const db = userStore.database;
+      await db.collection("brokers").insertOne(broker);
+    },
+    async findByEmail(email) {
+      const db = userStore.database;
+      return db.collection("brokers").findOne(
+        { email },
+        { projection: { passwordHash: 0 } }
+      );
+    },
+    async findCredentialsByEmail(email) {
+      const db = userStore.database;
+      return db.collection("brokers").findOne({ email });
+    },
+    async list() {
+      const db = userStore.database;
+      return db.collection("brokers").find(
+        {},
+        { projection: { passwordHash: 0 } }
+      ).sort({ createdAt: -1 }).toArray();
     },
   };
   const reservationStore = {
@@ -152,18 +173,10 @@ export async function createConfiguredApp() {
       sessionSecret: process.env.SESSION_SECRET,
       adminEmail: process.env.ADMIN_EMAIL,
       adminPassword: process.env.ADMIN_PASSWORD,
-      brokerEmail: process.env.BROKER_EMAIL,
-      brokerPassword: process.env.BROKER_PASSWORD,
-      brokerProfile: {
-        name: process.env.BROKER_NAME,
-        phone: process.env.BROKER_PHONE,
-        email: process.env.BROKER_EMAIL,
-        license: process.env.BROKER_LICENSE || "",
-        company: process.env.BROKER_COMPANY || "EstateHub",
-      },
       propertyStore,
       reservationStore,
       ratingStore,
+      brokerStore,
       hashPassword: (password) => bcrypt.hash(password, 12),
       comparePassword: (password, passwordHash) => bcrypt.compare(password, passwordHash),
       clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
