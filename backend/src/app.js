@@ -146,6 +146,7 @@ export function createApp({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { error: "Too many signup attempts. Please try again later." },
+    validate: { forwardedHeader: false },
   });
   const verifyLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -153,6 +154,7 @@ export function createApp({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { error: "Too many verification attempts. Please try again later." },
+    validate: { forwardedHeader: false },
   });
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -160,6 +162,7 @@ export function createApp({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { error: "Too many login attempts. Please try again later." },
+    validate: { forwardedHeader: false },
   });
 
   const cookieOptions = {

@@ -20,7 +20,7 @@ Run backend tests with `npm --prefix backend test`.
 
 ### Deploying the website and API to Vercel
 
-Deploy this repository with its root directory set to the project root. Vercel serves the React app and the handlers under `api/` from the same deployment. In Vercel project settings, add the backend variables from `backend/.env.example`, using a MongoDB Atlas `mongodb+srv://` URI and `CLIENT_ORIGIN=https://real-estate-sigma-navy.vercel.app`. Do not set `REACT_APP_API_URL` for this same-origin setup. OTP signup state is stored in MongoDB so verification works across serverless function instances.
+Deploy this repository with its root directory set to the project root. Vercel serves the React app and the handlers under `api/` from the same deployment. Auth endpoints share one dynamic function to stay within Vercel Hobby's serverless function limit. In Vercel project settings, add the backend variables from `backend/.env.example`, using a MongoDB Atlas `mongodb+srv://` URI and `CLIENT_ORIGIN=https://real-estate-sigma-navy.vercel.app`. Do not set `REACT_APP_API_URL` for this same-origin setup. OTP signup state is stored in MongoDB so verification works across serverless function instances.
 
 ## Available Scripts
 
