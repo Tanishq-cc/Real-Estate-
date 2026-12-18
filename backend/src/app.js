@@ -86,6 +86,7 @@ export function createApp({
   comparePassword,
   uploadPropertyImage,
   clientOrigin = "http://localhost:3000",
+  trustProxy = process.env.VERCEL ? 1 : false,
   now = Date.now,
   makeOtp = () => String(randomInt(0, 1_000_000)).padStart(6, "0"),
 }) {
@@ -96,6 +97,7 @@ export function createApp({
   }
 
   const app = express();
+  app.set("trust proxy", trustProxy);
   app.use(cors({ origin: clientOrigin, credentials: true }));
   app.use(express.json({ limit: "4mb" }));
   app.use(cookieParser());

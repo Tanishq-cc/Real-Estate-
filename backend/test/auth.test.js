@@ -236,6 +236,7 @@ const app = createApp({
     uploadedImages.push({ buffer, mimetype });
     return { secure_url: "https://res.cloudinary.com/estatehub/image/upload/property.jpg" };
   },
+  trustProxy: 1,
   now: () => currentTime,
   makeOtp: () => "123456",
 });
@@ -680,4 +681,20 @@ test("admin can edit broker details and delete all related records", async () =>
   assert.equal(reservations.some((reservation) => reservation.broker?.email === otherEmail), true);
   assert.deepEqual(propertyRatings.map((rating) => rating.propertyId), [456]);
   assert.equal(brokers.has(otherEmail), true);
+});
+
+test("accepts Vercel forwarded client IP headers for rate-limited requests", async () => {
+  const response = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Forwarded-For": "198.51.100.42",
+    },
+    body: JSON.stringify({ email: "invalid", password: "" }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), {
+    error: "Enter a valid email and password.",
+  });
 });
