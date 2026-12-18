@@ -4334,6 +4334,23 @@ button,
   color: var(--theme-text);
 }
 
+.faq-home-section {
+  scroll-margin-top: 24px;
+  padding: clamp(58px, 8vw, 96px) 7%;
+  background: var(--theme-page);
+  color: var(--theme-text);
+}
+
+.faq-home-section .faq-heading {
+  margin: 0 auto 34px;
+}
+
+.faq-home-section .faq-heading h2 {
+  margin-top: 16px;
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.12;
+}
+
 .faq-nav {
   display: flex;
   justify-content: space-between;

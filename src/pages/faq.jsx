@@ -33,6 +33,45 @@ const questions = [
   },
 ];
 
+function FAQQuestions() {
+  return (
+    <section className="faq-list" aria-label="Frequently asked questions">
+      {questions.map(({ question, answer }) => (
+        <details key={question}>
+          <summary>{question}</summary>
+          <p>{answer}</p>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+function FAQContent({ home = false }) {
+  const Heading = home ? "h2" : "h1";
+  return (
+    <>
+      <header className="faq-heading">
+        <span><CircleHelp size={17} /> ESTATEHUB HELP CENTRE</span>
+        <Heading>{home ? "Questions? We're here to help." : "Frequently asked questions"}</Heading>
+        <p>Helpful answers for finding a home, contacting a broker, and using EstateHub.</p>
+      </header>
+      <FAQQuestions />
+      <p className="faq-contact">
+        Ready to explore? <Link to="/properties">Browse properties</Link> or{" "}
+        <Link to="/login">sign in or create an account</Link>.
+      </p>
+    </>
+  );
+}
+
+export function HomeFAQ() {
+  return (
+    <section className="faq-home-section" id="faq">
+      <FAQContent home />
+    </section>
+  );
+}
+
 function FAQ() {
   return (
     <main className="faq-page">
@@ -40,26 +79,7 @@ function FAQ() {
         <Link to="/" className="auth-logo"><Home size={25} /> EstateHub</Link>
         <Link to="/"><ArrowLeft size={17} /> Back to home</Link>
       </nav>
-
-      <header className="faq-heading">
-        <span><CircleHelp size={17} /> ESTATEHUB HELP CENTRE</span>
-        <h1>Frequently asked questions</h1>
-        <p>Helpful answers for finding a home, contacting a broker, and using EstateHub.</p>
-      </header>
-
-      <section className="faq-list" aria-label="Frequently asked questions">
-        {questions.map(({ question, answer }) => (
-          <details key={question}>
-            <summary>{question}</summary>
-            <p>{answer}</p>
-          </details>
-        ))}
-      </section>
-
-      <p className="faq-contact">
-        Ready to explore? <Link to="/properties">Browse properties</Link> or{" "}
-        <Link to="/login">sign in or create an account</Link>.
-      </p>
+      <FAQContent />
     </main>
   );
 }

@@ -22,7 +22,7 @@ import AdminLogin from "./pages/admin-login";
 import BrokerLogin from "./pages/broker-login";
 import Broker from "./pages/broker";
 import BrokerProfile from "./pages/broker-profile";
-import FAQ from "./pages/faq";
+import FAQ, { HomeFAQ } from "./pages/faq";
 import PropertyDetails from "./pages/property-details";
 import { apiUrl } from "./api";
 import heroVideo from "./video/luxury-house-with-swimming-pool-at-night.mp4";
@@ -73,7 +73,7 @@ function Home() {
             <HomeIcon size={18} /> Home
           </Link>
           <Link to="/properties">Properties</Link>
-          <Link to="/faq">FAQ</Link>
+          <a href="#faq">FAQ</a>
           <Link className="broker-nav-link" to="/broker-login">
             <KeyRound size={17} /> Become A Broker
           </Link>
@@ -250,6 +250,7 @@ function Home() {
         )}
       </section>
 
+      <HomeFAQ />
     </div>
   );
 }
