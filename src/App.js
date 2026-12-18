@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { BrowserRouter, Link, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Link, Routes, Route, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   Globe2,
@@ -35,8 +35,12 @@ function formatPrice(property) {
 }
 
 function Home() {
+  const navigate = useNavigate();
   const [properties, setProperties] = useState([]);
   const [propertiesError, setPropertiesError] = useState("");
+  const [searchLocation, setSearchLocation] = useState("");
+  const [searchType, setSearchType] = useState("");
+  const [searchPurpose, setSearchPurpose] = useState("All");
 
   useEffect(() => {
     let active = true;
@@ -63,6 +67,16 @@ function Home() {
       active = false;
     };
   }, []);
+
+  const searchProperties = (event) => {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (searchLocation.trim()) params.set("location", searchLocation.trim());
+    if (searchType) params.set("type", searchType);
+    if (searchPurpose !== "All") params.set("purpose", searchPurpose);
+    const query = params.toString();
+    navigate(query ? `/properties?${query}` : "/properties");
+  };
 
   return (
     <div className="home">
@@ -115,27 +129,49 @@ function Home() {
             <Link to="/signup">Join EstateHub</Link>
           </div>
 
-          <div className="search-box">
+          <form className="search-box" onSubmit={searchProperties}>
             <div>
               <MapPin />
-              <input placeholder="Enter city or location" />
+              <input
+                aria-label="Search by city or location"
+                placeholder="City or location"
+                value={searchLocation}
+                onChange={(event) => setSearchLocation(event.target.value)}
+              />
             </div>
 
             <div>
               <HomeIcon />
-              <select>
-                <option>Property Type</option>
-                <option>Apartment</option>
-                <option>Villa</option>
-                <option>House</option>
+              <select
+                aria-label="Property type"
+                value={searchType}
+                onChange={(event) => setSearchType(event.target.value)}
+              >
+                <option value="">Any property type</option>
+                <option value="Apartment">Apartment</option>
+                <option value="Villa">Villa</option>
+                <option value="House">House</option>
               </select>
             </div>
 
-            <button>
+            <div>
+              <HomeIcon />
+              <select
+                aria-label="Buy or rent"
+                value={searchPurpose}
+                onChange={(event) => setSearchPurpose(event.target.value)}
+              >
+                <option value="All">Buy or rent</option>
+                <option value="Buy">Buy</option>
+                <option value="Rent">Rent</option>
+              </select>
+            </div>
+
+            <button type="submit">
               <Search size={18} />
               Search
             </button>
-          </div>
+          </form>
 
           <div className="hero-trust-row">
             <span><strong>Premium</strong> curated listings</span>

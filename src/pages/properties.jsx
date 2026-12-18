@@ -1,15 +1,24 @@
 
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Star } from "lucide-react";
 import fallbackProperties from "../data/properties";
 import { apiUrl } from "../api";
 
 function Properties() {
+  const [searchParams] = useSearchParams();
   const [properties, setProperties] = useState(fallbackProperties);
-  const [search, setSearch] = useState("");
-  const [purpose, setPurpose] = useState("All");
-  const [type, setType] = useState("All");
+  const [search, setSearch] = useState(searchParams.get("location") || "");
+  const [purpose, setPurpose] = useState(
+    ["Buy", "Rent"].includes(searchParams.get("purpose"))
+      ? searchParams.get("purpose")
+      : "All"
+  );
+  const [type, setType] = useState(
+    ["Villa", "Apartment", "House"].includes(searchParams.get("type"))
+      ? searchParams.get("type")
+      : "All"
+  );
 
   const [maxPrice, setMaxPrice] = useState(50000000);
 
@@ -58,8 +67,12 @@ function Properties() {
     <div className="properties-page">
 
       <div className="properties-header">
-        <h1>Find Your Perfect Property</h1>
-        <p>Explore the best properties in your favourite location.</p>
+        <span className="properties-kicker">A PLACE FOR WHAT COMES NEXT</span>
+        <h1>Find your next place to belong.</h1>
+        <p>
+          Explore homes to buy or rent, compare the details that matter, and
+          connect with each listing's broker when you're ready.
+        </p>
       </div>
 
       {/* FILTER SECTION */}
@@ -68,7 +81,8 @@ function Properties() {
 
         <input
           type="text"
-          placeholder="Search city..."
+          aria-label="Filter by city or location"
+          placeholder="Search by city or location"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -122,7 +136,7 @@ function Properties() {
               <div className="property-info">
 
                 <span className="purpose-tag">
-                  {property.purpose}
+                  {property.purpose === "Rent" ? "For rent" : "For sale"}
                 </span>
 
                 <h3>{property.title}</h3>
