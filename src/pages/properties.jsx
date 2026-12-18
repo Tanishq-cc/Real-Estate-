@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Star } from "lucide-react";
 import fallbackProperties from "../data/properties";
 import { apiUrl } from "../api";
 
@@ -138,6 +139,14 @@ function Properties() {
                 </p>
 
                 <p>📐 {property.area} sq.ft.</p>
+
+                {property.ratingCount > 0 && (
+                  <p className="listing-rating">
+                    <Star size={16} fill="currentColor" />
+                    <strong>{property.ratingAverage}</strong>
+                    <span>({property.ratingCount} review{property.ratingCount === 1 ? "" : "s"})</span>
+                  </p>
+                )}
 
                 <Link className="details-btn" to={`/properties/${property.id}`}>
                   View Details

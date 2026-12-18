@@ -10,6 +10,7 @@ function Navbar() {
       <div className="nav-links">
         <Link to="/">Home</Link>
         <Link to="/properties">Properties</Link>
+        <Link to="/faq">FAQ</Link>
         <Link to="/about">About</Link>
         <Link to="/contact">Contact</Link>
       </div>

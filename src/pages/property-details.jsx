@@ -143,6 +143,7 @@ function PropertyDetails() {
         ...current,
         ratingAverage: result.ratingAverage,
         ratingCount: result.ratingCount,
+        ratings: [result.rating, ...(current.ratings || [])],
       }));
       setRatingMessage(result.message);
       setRating(0);
@@ -261,9 +262,29 @@ function PropertyDetails() {
               ))}
             </div>
             <label>Your name<input value={ratingName} onChange={(e) => setRatingName(e.target.value)} required /></label>
-            <label>Review<textarea value={ratingReview} onChange={(e) => setRatingReview(e.target.value)} rows="3" placeholder="Tell other users about this property..." /></label>
+            <label>Review<textarea value={ratingReview} onChange={(e) => setRatingReview(e.target.value)} rows="3" maxLength="1000" placeholder="Tell other users about this property..." /></label>
             <button type="submit" disabled={rating === 0}>Submit rating</button>
           </form>
+
+          <section className="property-review-list" aria-label="Visitor ratings and reviews">
+            <h3>Visitor reviews ({property.ratingCount || 0})</h3>
+            {property.ratings?.length ? property.ratings.map((item, index) => (
+              <article key={`${item.name}-${item.createdAt || index}`}>
+                <div>
+                  <strong>{item.name}</strong>
+                  <span><Star size={15} fill="currentColor" /> {item.rating} / 5</span>
+                </div>
+                {item.review && <p>{item.review}</p>}
+                <time>
+                  {item.createdAt
+                    ? new Date(item.createdAt).toLocaleDateString()
+                    : ""}
+                </time>
+              </article>
+            )) : (
+              <p>No ratings yet. Be the first to share your experience.</p>
+            )}
+          </section>
         </div>
 
         <aside className="property-details-price-card">

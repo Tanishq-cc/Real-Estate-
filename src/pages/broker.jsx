@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, Home, LogOut, Save } from "lucide-react";
+import { Building2, Home, LogOut, Save, Star } from "lucide-react";
 import { apiUrl } from "../api";
 
 const emptyProperty = {
@@ -27,6 +27,7 @@ function Broker() {
   const [profile, setProfile] = useState(null);
   const [properties, setProperties] = useState([]);
   const [reservations, setReservations] = useState([]);
+  const [ratings, setRatings] = useState([]);
   const [form, setForm] = useState(emptyProperty);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -42,21 +43,27 @@ function Broker() {
           return;
         }
         if (active) setProfile(meResult.user.broker);
-        const [propertyResponse, reservationResponse] = await Promise.all([
+        const [propertyResponse, reservationResponse, ratingResponse] = await Promise.all([
           fetch(apiUrl("/api/properties")),
           fetch(apiUrl("/api/broker?action=reservations"), { credentials: "include" }),
+          fetch(apiUrl("/api/broker?action=ratings"), { credentials: "include" }),
         ]);
-        const [propertyResult, reservationResult] = await Promise.all([
+        const [propertyResult, reservationResult, ratingResult] = await Promise.all([
           propertyResponse.json(),
           reservationResponse.json(),
+          ratingResponse.json(),
         ]);
         if (!propertyResponse.ok) throw new Error(propertyResult.error || "Could not load properties.");
         if (!reservationResponse.ok) {
           throw new Error(reservationResult.error || "Could not load reservations.");
         }
+        if (!ratingResponse.ok) {
+          throw new Error(ratingResult.error || "Could not load property ratings.");
+        }
         if (active) {
           setProperties(propertyResult.properties.filter((item) => item.brokerEmail === meResult.user.email));
           setReservations(reservationResult.reservations);
+          setRatings(ratingResult.ratings);
         }
       } catch (requestError) {
         if (active) setError(requestError.message || "Could not load broker workspace.");
@@ -200,10 +207,33 @@ function Broker() {
                   <div>
                     <strong>{property.title}</strong>
                     <small>{property.location}</small>
+                    <small className="broker-property-rating">
+                      <Star size={14} fill="currentColor" />
+                      {property.ratingCount > 0
+                        ? `${property.ratingAverage} · ${property.ratingCount} review${property.ratingCount === 1 ? "" : "s"}`
+                        : "No ratings yet"}
+                    </small>
                     {property.reservationCount > 0 && (
                       <span>{property.reservationCount} reservation{property.reservationCount === 1 ? "" : "s"} · {property.reservationStatus || "pending"}</span>
                     )}
                   </div>
+                </article>
+              ))}
+            </section>
+            <section className="broker-ratings">
+              <h2>Property reviews ({ratings.length})</h2>
+              {ratings.length === 0 ? (
+                <p>No customer ratings for your properties yet.</p>
+              ) : ratings.map((rating, index) => (
+                <article key={rating._id?.toString() || `${rating.propertyId}-${rating.createdAt}-${index}`}>
+                  <strong>{rating.propertyTitle}</strong>
+                  <span>{rating.name} · ★ {rating.rating}/5</span>
+                  {rating.review && <p>{rating.review}</p>}
+                  <small>
+                    {rating.createdAt
+                      ? new Date(rating.createdAt).toLocaleDateString()
+                      : ""}
+                  </small>
                 </article>
               ))}
             </section>

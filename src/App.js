@@ -22,6 +22,7 @@ import AdminLogin from "./pages/admin-login";
 import BrokerLogin from "./pages/broker-login";
 import Broker from "./pages/broker";
 import BrokerProfile from "./pages/broker-profile";
+import FAQ from "./pages/faq";
 import PropertyDetails from "./pages/property-details";
 import { apiUrl } from "./api";
 import heroVideo from "./video/luxury-house-with-swimming-pool-at-night.mp4";
@@ -72,6 +73,7 @@ function Home() {
             <HomeIcon size={18} /> Home
           </Link>
           <Link to="/properties">Properties</Link>
+          <Link to="/faq">FAQ</Link>
           <Link className="broker-nav-link" to="/broker-login">
             <KeyRound size={17} /> Become A Broker
           </Link>
@@ -331,6 +333,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/properties" element={<Properties />} />
           <Route path="/properties/:id" element={<PropertyDetails />} />
+          <Route path="/faq" element={<FAQ />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/dashboard" element={<Dashboard />} />
@@ -351,18 +354,30 @@ function App() {
 function Footer() {
   return (
     <footer className="site-footer">
+      <div className="site-footer-cta">
+        <div>
+          <span>YOUR NEXT CHAPTER STARTS HERE</span>
+          <h2>Find a place that feels like yours.</h2>
+          <p>Explore thoughtful listings and connect directly with the right broker.</p>
+        </div>
+        <Link to="/properties">
+          Explore properties <ArrowRight size={18} />
+        </Link>
+      </div>
+
       <div className="site-footer-main">
         <div className="site-footer-brand">
           <Link to="/" className="site-footer-logo">
             <HomeIcon size={24} /> EstateHub
           </Link>
-          <p>Discover spaces that fit your life, your plans, and your future.</p>
+          <p>Thoughtful homes, trusted details, and a more considered way to find your next place.</p>
         </div>
 
         <div className="site-footer-links">
           <strong>Explore</strong>
           <Link to="/">Home</Link>
           <Link to="/properties">Properties</Link>
+          <Link to="/faq">FAQ</Link>
           <Link to="/dashboard">Dashboard</Link>
         </div>
 
@@ -375,13 +390,14 @@ function Footer() {
         </div>
 
         <div className="site-footer-contact">
-          <strong>EstateHub</strong>
-          <p>Modern homes. Trusted listings. A simpler property journey.</p>
+          <strong>Here to help</strong>
+          <p>Questions about a listing or viewing? Find answers in our help centre.</p>
+          <Link to="/faq">Visit the FAQ <ArrowRight size={15} /></Link>
         </div>
       </div>
       <div className="site-footer-bottom">
         <span>© {new Date().getFullYear()} EstateHub. All rights reserved.</span>
-        <span>Built for better living.</span>
+        <span>Thoughtful spaces. Better living.</span>
       </div>
     </footer>
   );

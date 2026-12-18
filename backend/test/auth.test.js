@@ -33,6 +33,31 @@ const reservations = [
     phone: "+91-0000000001",
   },
 ];
+const properties = [
+  {
+    id: 123,
+    title: "Rated Estate",
+    brokerEmail: "broker@example.com",
+  },
+];
+const propertyRatings = [
+  {
+    propertyId: 123,
+    propertyTitle: "Rated Estate",
+    name: "First Reviewer",
+    rating: 4,
+    review: "Bright and welcoming.",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  },
+  {
+    propertyId: 123,
+    propertyTitle: "Rated Estate",
+    name: "Second Reviewer",
+    rating: 5,
+    review: "Excellent location.",
+    createdAt: new Date("2026-01-02T00:00:00.000Z"),
+  },
+];
 const sentMessages = [];
 let currentTime = 1_000_000;
 
@@ -101,7 +126,7 @@ const app = createApp({
     company: "EstateHub",
   },
   propertyStore: {
-    async list() { return []; },
+    async list() { return properties; },
     async save() {},
     async remove() {},
     async listUsers() { return []; },
@@ -133,9 +158,11 @@ const app = createApp({
     async list() { return reservations; },
   },
   ratingStore: {
-    async create() {},
-    async forProperty() { return []; },
-    async all() { return []; },
+    async create(rating) { propertyRatings.push(rating); },
+    async forProperty(propertyId) {
+      return propertyRatings.filter((rating) => rating.propertyId === propertyId);
+    },
+    async all() { return propertyRatings; },
   },
   hashPassword: async (password) => `hashed:${password}`,
   comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
@@ -268,6 +295,10 @@ test("keeps admin authentication separate from user login", async () => {
   const userList = await userListResponse.json();
   assert.ok(userList.users.some((user) => user.email === "test@example.com"));
   assert.equal(userList.users.some((user) => "passwordHash" in user), false);
+
+  const ratingsResponse = await get("/api/admin/ratings", { Cookie: cookie });
+  assert.equal(ratingsResponse.status, 200);
+  assert.equal((await ratingsResponse.json()).ratings.length, 2);
 });
 
 test("logs in a broker with a dedicated broker account", async () => {
@@ -294,6 +325,28 @@ test("logs in a broker with a dedicated broker account", async () => {
   const brokerReservations = await reservationsResponse.json();
   assert.equal(brokerReservations.reservations.length, 1);
   assert.equal(brokerReservations.reservations[0].email, "interested@example.com");
+  const ratingsResponse = await get("/api/broker/ratings", { Cookie: cookie });
+  assert.equal(ratingsResponse.status, 200);
+  assert.equal((await ratingsResponse.json()).ratings.length, 2);
+});
+
+test("property responses include user review details and updated aggregates", async () => {
+  const listResponse = await get("/api/properties");
+  const listedProperty = (await listResponse.json()).properties[0];
+  assert.equal(listedProperty.ratingAverage, 4.5);
+  assert.equal(listedProperty.ratingCount, 2);
+  assert.equal(listedProperty.ratings[0].name, "Second Reviewer");
+
+  const ratingResponse = await post("/api/properties/123/rate", {
+    name: "Third Reviewer",
+    rating: 3,
+    review: "Good overall.",
+  });
+  assert.equal(ratingResponse.status, 201);
+  const responseBody = await ratingResponse.json();
+  assert.equal(responseBody.ratingCount, 3);
+  assert.equal(responseBody.rating.name, "Third Reviewer");
+  assert.equal(responseBody.ratingAverage, 4);
 });
 
 test("brokers can sign up, sign in, and appear in public profiles without password hashes", async () => {

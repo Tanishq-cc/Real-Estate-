@@ -376,6 +376,14 @@ export function createApp({
         ...property,
         ratingAverage: Number(average.toFixed(1)),
         ratingCount: propertyRatings.length,
+        ratings: propertyRatings
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .map(({ name, rating, review, createdAt }) => ({
+            name,
+            rating: Number(rating),
+            review: review || "",
+            createdAt,
+          })),
       };
     });
     return response.json({ properties: enriched });
@@ -390,9 +398,9 @@ export function createApp({
       : "";
 
     if (!Number.isInteger(rating) || rating < 1 || rating > 5 ||
-        !name || name.length > 100) {
+        !name || name.length > 100 || review.length > 1000) {
       return response.status(400).json({
-        error: "Enter your name and choose a rating from 1 to 5.",
+        error: "Enter your name, choose a rating from 1 to 5, and keep reviews under 1,000 characters.",
       });
     }
 
@@ -403,14 +411,15 @@ export function createApp({
       return response.status(404).json({ error: "Property not found." });
     }
 
-    await ratingStore.create({
+    const submittedRating = {
       propertyId,
       propertyTitle: property.title,
       name,
       rating,
       review,
       createdAt: new Date(),
-    });
+    };
+    await ratingStore.create(submittedRating);
     const ratings = await ratingStore.forProperty(propertyId);
     const average = ratings.reduce((sum, item) => sum + Number(item.rating), 0) /
       ratings.length;
@@ -418,6 +427,12 @@ export function createApp({
       message: "Thank you for rating this property.",
       ratingAverage: Number(average.toFixed(1)),
       ratingCount: ratings.length,
+      rating: {
+        name,
+        rating,
+        review,
+        createdAt: submittedRating.createdAt,
+      },
     });
   });
 
@@ -580,6 +595,15 @@ export function createApp({
     return response.json({ brokers: await brokerStore.list() });
   });
 
+  app.get("/api/admin/ratings", requireAdmin, async (_request, response) => {
+    const ratings = await ratingStore.all();
+    return response.json({
+      ratings: ratings.sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      ),
+    });
+  });
+
   app.get("/api/admin/users", requireAdmin, async (_request, response) => {
     return response.json({ users: await userStore.listUsers() });
   });
@@ -643,6 +667,19 @@ export function createApp({
   app.get("/api/broker/profile", async (_request, response) => {
     const brokers = await brokerStore.list();
     return response.json({ brokers });
+  });
+
+  app.get("/api/broker/ratings", requireBroker, async (request, response) => {
+    const properties = await propertyStore.list();
+    const propertyIds = new Set(
+      properties
+        .filter((property) => property.brokerEmail?.toLowerCase() === request.broker.email)
+        .map((property) => Number(property.id))
+    );
+    const ratings = (await ratingStore.all())
+      .filter((rating) => propertyIds.has(Number(rating.propertyId)))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return response.json({ ratings });
   });
 
   app.delete("/api/admin/properties/:id", requireAdmin, async (request, response) => {

@@ -14,5 +14,9 @@ module.exports = async function handleAdminProperties(request, response) {
     request.url = "/api/admin/users";
     return handleApiRequest(request, response);
   }
+  if (action === "ratings") {
+    request.url = "/api/admin/ratings";
+    return handleApiRequest(request, response);
+  }
   return handleApiRequest(request, response);
 };

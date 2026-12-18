@@ -8,6 +8,7 @@ import {
   Plus,
   Save,
   ShieldCheck,
+  Star,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -98,6 +99,7 @@ function Admin() {
   const [reservations, setReservations] = useState([]);
   const [brokers, setBrokers] = useState([]);
   const [users, setUsers] = useState([]);
+  const [ratings, setRatings] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -139,10 +141,19 @@ function Admin() {
         if (!userResponse.ok) {
           throw new Error(userResult.error || "Could not load user accounts.");
         }
+        const ratingResponse = await fetch(
+          apiUrl("/api/admin/properties?action=ratings"),
+          { credentials: "include" }
+        );
+        const ratingResult = await ratingResponse.json();
+        if (!ratingResponse.ok) {
+          throw new Error(ratingResult.error || "Could not load property ratings.");
+        }
         if (active) {
           setReservations(reservationResult.reservations);
           setBrokers(brokerResult.brokers);
           setUsers(userResult.users);
+          setRatings(ratingResult.ratings);
         }
       } catch (requestError) {
         if (active) {
@@ -445,6 +456,12 @@ function Admin() {
                   <span>{property.purpose} · {property.type}</span>
                   <h3>{property.title}</h3>
                   <p>{property.location} · ₹{Number(property.price).toLocaleString("en-IN")}</p>
+                  <small className="admin-property-rating">
+                    <Star size={14} fill="currentColor" />
+                    {property.ratingCount > 0
+                      ? `${property.ratingAverage} · ${property.ratingCount} review${property.ratingCount === 1 ? "" : "s"}`
+                      : "No ratings yet"}
+                  </small>
                 </div>
                 <div className="admin-actions">
                   <button type="button" onClick={() => editProperty(property)}>Edit</button>
@@ -526,6 +543,26 @@ function Admin() {
               </div>
               <div className="admin-reservation-actions">
                 <a href={`mailto:${user.email}`}>Email user</a>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section className="admin-reservations admin-property-ratings">
+          <h2>Property ratings and reviews ({ratings.length})</h2>
+          {ratings.length === 0 ? (
+            <p>No customer ratings have been submitted yet.</p>
+          ) : ratings.map((rating, index) => (
+            <article key={rating._id?.toString() || `${rating.propertyId}-${rating.createdAt}-${index}`}>
+              <div>
+                <span>{rating.propertyTitle}</span>
+                <h3>{rating.name} · ★ {rating.rating}/5</h3>
+                <p>{rating.review || "No written review provided."}</p>
+                <small>
+                  {rating.createdAt
+                    ? new Date(rating.createdAt).toLocaleDateString()
+                    : ""}
+                </small>
               </div>
             </article>
           ))}
