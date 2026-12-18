@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, Home, LogOut, Save, Star } from "lucide-react";
+import { Building2, CalendarCheck, Home, LogOut, Save, Star } from "lucide-react";
 import { apiUrl } from "../api";
 
 const emptyProperty = {
@@ -31,6 +31,8 @@ function Broker() {
   const [form, setForm] = useState(emptyProperty);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [savingProperty, setSavingProperty] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -74,6 +76,7 @@ function Broker() {
   }, [navigate]);
 
   const updateField = (event) => {
+    setSaveStatus("");
     setForm({ ...form, [event.target.name]: event.target.value });
   };
 
@@ -81,6 +84,8 @@ function Broker() {
     event.preventDefault();
     setError("");
     setMessage("");
+    setSaveStatus("");
+    setSavingProperty(true);
     try {
       const response = await fetch(apiUrl("/api/broker?action=properties"), {
         method: "POST",
@@ -92,9 +97,11 @@ function Broker() {
       if (!response.ok) throw new Error(result.error || "Could not add property.");
       setProperties((current) => [...current, result.property]);
       setForm(emptyProperty);
-      setMessage("Property added successfully.");
+      setSaveStatus("Your new listing is now available on EstateHub.");
     } catch (requestError) {
       setError(requestError.message || "Could not add property.");
+    } finally {
+      setSavingProperty(false);
     }
   };
 
@@ -146,6 +153,10 @@ function Broker() {
     navigate("/broker-login", { replace: true });
   };
 
+  const averageRating = ratings.length
+    ? (ratings.reduce((sum, item) => sum + Number(item.rating), 0) / ratings.length).toFixed(1)
+    : "—";
+
   if (!profile) return <main className="broker-page"><p>Loading broker workspace...</p></main>;
 
   return (
@@ -166,6 +177,20 @@ function Broker() {
             <span>{profile.phone}</span>
             <span>{profile.email}</span>
           </div>
+        </div>
+        <div className="broker-overview-grid" aria-label="Broker overview">
+          <article>
+            <span><Building2 size={20} /></span>
+            <div><small>My listings</small><strong>{properties.length}</strong></div>
+          </article>
+          <article>
+            <span><CalendarCheck size={20} /></span>
+            <div><small>Reservation requests</small><strong>{reservations.length}</strong></div>
+          </article>
+          <article>
+            <span><Star size={20} fill="currentColor" /></span>
+            <div><small>Customer ratings</small><strong>{averageRating}</strong></div>
+          </article>
         </div>
         {error && <p className="auth-message auth-error" role="alert">{error}</p>}
         {message && <p className="auth-message auth-success" role="status">{message}</p>}
@@ -196,7 +221,10 @@ function Broker() {
               <label>Floor<input name="floor" value={form.floor} onChange={updateField} /></label>
             </div>
             <label>Amenities<input name="amenities" value={form.amenities} onChange={updateField} placeholder="Pool, Gym, Security" /></label>
-            <button type="submit"><Save size={18} /> Add property</button>
+            <button type="submit" disabled={savingProperty}>
+              <Save size={18} /> {savingProperty ? "Saving..." : "Add property"}
+            </button>
+            {saveStatus && <p className="panel-save-status" role="status">{saveStatus}</p>}
           </form>
           <div className="broker-side">
             <section className="broker-properties">

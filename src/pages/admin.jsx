@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Building2,
+  BriefcaseBusiness,
+  CalendarCheck,
   Home,
   LayoutDashboard,
   LogOut,
@@ -11,6 +13,7 @@ import {
   Star,
   Trash2,
   Upload,
+  Users,
 } from "lucide-react";
 import { apiUrl } from "../api";
 import fallbackProperties from "../data/properties";
@@ -100,6 +103,8 @@ function Admin() {
   const [brokers, setBrokers] = useState([]);
   const [users, setUsers] = useState([]);
   const [ratings, setRatings] = useState([]);
+  const [savingProperty, setSavingProperty] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -167,6 +172,7 @@ function Admin() {
   }, [navigate]);
 
   const updateField = (event) => {
+    setSaveStatus("");
     setForm({ ...form, [event.target.name]: event.target.value });
   };
 
@@ -218,6 +224,8 @@ function Admin() {
     event.preventDefault();
     setError("");
     setMessage("");
+    setSaveStatus("");
+    setSavingProperty(true);
     try {
       const response = await fetch(apiUrl("/api/admin/properties"), {
         method: "POST",
@@ -228,16 +236,23 @@ function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save property.");
       setProperties((current) => {
-        const existing = current.some((item) => item.id === result.property.id);
+        const existing = current.some(
+          (item) => String(item.id) === String(result.property.id)
+        );
         return existing
-          ? current.map((item) => item.id === result.property.id ? result.property : item)
+          ? current.map((item) => String(item.id) === String(result.property.id)
+            ? result.property
+            : item)
           : [...current, result.property];
       });
       setForm(emptyProperty);
       setEditingId(null);
-      setMessage("Property saved successfully.");
+      setImageMode("url");
+      setSaveStatus("Saved successfully. The property listing has been updated.");
     } catch (requestError) {
       setError(requestError.message || "Could not save property.");
+    } finally {
+      setSavingProperty(false);
     }
   };
 
@@ -312,6 +327,25 @@ function Admin() {
             <p>Add, edit, or remove listings shown on the website.</p>
           </div>
           <span><Plus size={18} /> {properties.length} listings</span>
+        </div>
+
+        <div className="admin-overview-grid" aria-label="Admin overview">
+          <article>
+            <span><Building2 size={20} /></span>
+            <div><small>Property listings</small><strong>{properties.length}</strong></div>
+          </article>
+          <article>
+            <span><CalendarCheck size={20} /></span>
+            <div><small>Reservations</small><strong>{reservations.length}</strong></div>
+          </article>
+          <article>
+            <span><BriefcaseBusiness size={20} /></span>
+            <div><small>Registered brokers</small><strong>{brokers.length}</strong></div>
+          </article>
+          <article>
+            <span><Users size={20} /></span>
+            <div><small>Customer accounts</small><strong>{users.length}</strong></div>
+          </article>
         </div>
 
         {error && <p className="auth-message auth-error" role="alert">{error}</p>}
@@ -440,7 +474,11 @@ function Admin() {
                 </div>
               )}
             </div>
-            <button type="submit"><Save size={18} /> {editingId ? "Save changes" : "Add property"}</button>
+            <button type="submit" disabled={savingProperty || uploadingImage}>
+              <Save size={18} />
+              {savingProperty ? "Saving..." : editingId ? "Save changes" : "Add property"}
+            </button>
+            {saveStatus && <p className="panel-save-status" role="status">{saveStatus}</p>}
             {editingId && <button type="button" className="admin-cancel" onClick={() => {
               setEditingId(null);
               setForm(emptyProperty);

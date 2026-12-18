@@ -4711,3 +4711,362 @@ button,
     padding: 38px 0 32px;
   }
 }
+
+.admin-page,
+.broker-page {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(59, 130, 246, 0.09), transparent 34%),
+    var(--theme-page);
+}
+
+.admin-nav,
+.broker-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  backdrop-filter: blur(16px);
+}
+
+.admin-content,
+.broker-content {
+  width: min(100% - 56px, 1320px);
+  padding-top: 40px;
+}
+
+.admin-heading,
+.broker-heading {
+  margin-bottom: 24px;
+}
+
+.admin-overview-grid,
+.broker-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.broker-overview-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-overview-grid article,
+.broker-overview-grid article {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--theme-border);
+  border-radius: 16px;
+  background: var(--theme-surface);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.admin-overview-grid article > span,
+.broker-overview-grid article > span {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.broker-overview-grid article:last-child > span {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.admin-overview-grid article div,
+.broker-overview-grid article div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-overview-grid small,
+.broker-overview-grid small {
+  overflow: hidden;
+  color: var(--theme-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-overview-grid strong,
+.broker-overview-grid strong {
+  color: var(--theme-text);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.admin-layout {
+  grid-template-columns: minmax(330px, 0.86fr) minmax(0, 1.14fr);
+  align-items: start;
+}
+
+.admin-form,
+.admin-list,
+.broker-form,
+.broker-properties,
+.broker-ratings,
+.broker-reservations {
+  border-color: var(--theme-border);
+  border-radius: 20px;
+  background: var(--theme-surface);
+  box-shadow: 0 16px 42px rgba(15, 23, 42, 0.07);
+}
+
+.admin-form,
+.broker-form {
+  gap: 17px;
+  padding: clamp(22px, 3vw, 30px);
+}
+
+.admin-form h2,
+.broker-form h2 {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--theme-border);
+  color: var(--theme-text);
+}
+
+.admin-form label,
+.broker-form label {
+  color: var(--theme-text);
+}
+
+.admin-form input,
+.admin-form select,
+.admin-form textarea,
+.broker-form input,
+.broker-form select,
+.broker-form textarea {
+  min-height: 44px;
+  border-color: var(--theme-border);
+  border-radius: 10px;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.admin-form input:focus,
+.admin-form select:focus,
+.admin-form textarea:focus,
+.broker-form input:focus,
+.broker-form select:focus,
+.broker-form textarea:focus {
+  border-color: #3b82f6;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.admin-list {
+  gap: 14px;
+  padding: 18px;
+}
+
+.admin-list article,
+.broker-properties article {
+  border-color: var(--theme-border);
+  border-radius: 15px;
+  background: var(--theme-surface);
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.admin-list article:hover,
+.broker-properties article:hover {
+  transform: translateY(-2px);
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+}
+
+.admin-list img {
+  border-radius: 11px;
+}
+
+.admin-actions button,
+.admin-form button,
+.broker-form > button,
+.broker-nav button {
+  min-height: 42px;
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.admin-actions button:hover,
+.admin-form button:not(:disabled):hover,
+.broker-form > button:not(:disabled):hover,
+.broker-nav button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+}
+
+.admin-form button:disabled,
+.broker-form > button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.panel-save-status {
+  padding: 12px 14px;
+  border: 1px solid #bbf7d0;
+  border-radius: 11px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.broker-layout {
+  grid-template-columns: minmax(320px, 0.82fr) minmax(0, 1.18fr);
+  align-items: start;
+}
+
+.broker-heading {
+  align-items: center;
+  padding: 28px 30px;
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(96, 165, 250, 0.3), transparent 30%),
+    linear-gradient(125deg, #111827, #172554 65%, #1e3a8a);
+  box-shadow: 0 18px 48px rgba(23, 37, 84, 0.18);
+}
+
+.broker-heading .tag {
+  color: #93c5fd;
+}
+
+.broker-heading h1 {
+  color: #fff;
+}
+
+.broker-heading > div:first-child > p:last-child {
+  color: #cbd5e1;
+}
+
+.broker-profile-card {
+  min-width: 230px;
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #dbeafe;
+  backdrop-filter: blur(14px);
+}
+
+.broker-profile-card strong {
+  color: white;
+}
+
+.broker-overview-grid {
+  margin-top: -8px;
+}
+
+.broker-properties,
+.broker-ratings,
+.broker-reservations {
+  padding: 22px;
+}
+
+.broker-properties h2,
+.broker-ratings h2,
+.broker-reservations h2 {
+  color: var(--theme-text);
+}
+
+:root[data-theme="dark"] .admin-overview-grid article,
+:root[data-theme="dark"] .broker-overview-grid article,
+:root[data-theme="dark"] .broker-ratings,
+:root[data-theme="dark"] .broker-ratings article,
+:root[data-theme="dark"] .broker-reservations article,
+:root[data-theme="dark"] .admin-list article {
+  border-color: var(--theme-border);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+}
+
+:root[data-theme="dark"] .admin-form input,
+:root[data-theme="dark"] .admin-form select,
+:root[data-theme="dark"] .admin-form textarea,
+:root[data-theme="dark"] .broker-form input,
+:root[data-theme="dark"] .broker-form select,
+:root[data-theme="dark"] .broker-form textarea {
+  background: var(--theme-surface-alt);
+}
+
+:root[data-theme="dark"] .panel-save-status {
+  border-color: #166534;
+  background: #052e16;
+  color: #bbf7d0;
+}
+
+@media (max-width: 900px) {
+  .admin-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-layout,
+  .broker-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .broker-form {
+    order: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-content,
+  .broker-content {
+    width: calc(100% - 36px);
+    padding-top: 26px;
+  }
+
+  .admin-overview-grid,
+  .broker-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .admin-overview-grid article,
+  .broker-overview-grid article {
+    gap: 10px;
+    padding: 13px 11px;
+  }
+
+  .admin-overview-grid article > span,
+  .broker-overview-grid article > span {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .admin-overview-grid strong,
+  .broker-overview-grid strong {
+    font-size: 20px;
+  }
+
+  .broker-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 22px;
+  }
+
+  .broker-profile-card {
+    width: 100%;
+  }
+
+  .admin-list article {
+    grid-template-columns: 66px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .admin-list img {
+    width: 66px;
+    height: 58px;
+  }
+}
