@@ -17,6 +17,7 @@ import {
   Maximize2,
   ShieldCheck,
   CalendarCheck,
+  Star,
 } from "lucide-react";
 import { apiUrl } from "../api";
 import fallbackProperties from "../data/properties";
@@ -41,6 +42,11 @@ function PropertyDetails() {
   });
   const [reservationMessage, setReservationMessage] = useState("");
   const [reservationError, setReservationError] = useState("");
+  const [rating, setRating] = useState(0);
+  const [ratingName, setRatingName] = useState("");
+  const [ratingReview, setRatingReview] = useState("");
+  const [ratingMessage, setRatingMessage] = useState("");
+  const [ratingError, setRatingError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -114,6 +120,39 @@ function PropertyDetails() {
     }
   };
 
+  const submitRating = async (event) => {
+    event.preventDefault();
+    setRatingError("");
+    setRatingMessage("");
+    try {
+      const response = await fetch(
+        apiUrl(`/api/properties/${property.id}/reserve?action=rate`),
+        {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: ratingName,
+          rating,
+          review: ratingReview,
+        }),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not submit rating.");
+      setProperty((current) => ({
+        ...current,
+        ratingAverage: result.ratingAverage,
+        ratingCount: result.ratingCount,
+      }));
+      setRatingMessage(result.message);
+      setRating(0);
+      setRatingName("");
+      setRatingReview("");
+    } catch (requestError) {
+      setRatingError(requestError.message || "Could not submit rating.");
+    }
+  };
+
   return (
     <main className="property-details-page">
       <nav className="property-details-nav">
@@ -136,6 +175,13 @@ function PropertyDetails() {
       <section className="property-details-content">
         <div className="property-details-main">
           <p className="tag">PREMIUM PROPERTY</p>
+          {property.ratingCount > 0 && (
+            <div className="property-rating-summary">
+              <Star size={18} fill="currentColor" />
+              <strong>{property.ratingAverage}</strong>
+              <span>{property.ratingCount} rating{property.ratingCount === 1 ? "" : "s"}</span>
+            </div>
+          )}
           <h2>Designed for a better way of living</h2>
           <p className="property-details-description">
             {property.description ||
@@ -196,6 +242,28 @@ function PropertyDetails() {
               </div>
             </div>
           )}
+
+          <form className="property-rating-form" onSubmit={submitRating}>
+            <h3>Rate this property</h3>
+            <p>Share your experience with other EstateHub users.</p>
+            {ratingError && <span className="rating-error">{ratingError}</span>}
+            {ratingMessage && <span className="rating-success">{ratingMessage}</span>}
+            <div className="property-rating-stars" aria-label="Choose rating">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  type="button"
+                  key={value}
+                  aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                  onClick={() => setRating(value)}
+                >
+                  <Star size={25} fill={value <= rating ? "currentColor" : "none"} />
+                </button>
+              ))}
+            </div>
+            <label>Your name<input value={ratingName} onChange={(e) => setRatingName(e.target.value)} required /></label>
+            <label>Review<textarea value={ratingReview} onChange={(e) => setRatingReview(e.target.value)} rows="3" placeholder="Tell other users about this property..." /></label>
+            <button type="submit" disabled={rating === 0}>Submit rating</button>
+          </form>
         </div>
 
         <aside className="property-details-price-card">

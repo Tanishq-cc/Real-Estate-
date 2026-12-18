@@ -79,6 +79,11 @@ const app = createApp({
     async create() {},
     async list() { return []; },
   },
+  ratingStore: {
+    async create() {},
+    async forProperty() { return []; },
+    async all() { return []; },
+  },
   hashPassword: async (password) => `hashed:${password}`,
   comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
   now: () => currentTime,

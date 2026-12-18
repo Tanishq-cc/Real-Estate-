@@ -45,6 +45,7 @@ export function createApp({
   brokerProfile,
   propertyStore,
   reservationStore,
+  ratingStore,
   hashPassword,
   comparePassword,
   clientOrigin = "http://localhost:3000",
@@ -53,7 +54,8 @@ export function createApp({
 }) {
   if (!userStore || !mailer || !otpSecret || !sessionSecret || !adminEmail || !adminPassword ||
       !brokerEmail || !brokerPassword || !brokerProfile ||
-      !propertyStore || !reservationStore || !hashPassword || !comparePassword) {
+      !propertyStore || !reservationStore || !ratingStore ||
+      !hashPassword || !comparePassword) {
     throw new Error("Missing required authentication service dependencies.");
   }
 
@@ -297,7 +299,63 @@ export function createApp({
   });
 
   app.get("/api/properties", async (_request, response) => {
-    return response.json({ properties: await propertyStore.list() });
+    const properties = await propertyStore.list();
+    const ratings = await ratingStore.all();
+    const enriched = properties.map((property) => {
+      const propertyRatings = ratings.filter(
+        (rating) => Number(rating.propertyId) === Number(property.id)
+      );
+      const average = propertyRatings.length
+        ? propertyRatings.reduce((sum, rating) => sum + Number(rating.rating), 0) /
+          propertyRatings.length
+        : 0;
+      return {
+        ...property,
+        ratingAverage: Number(average.toFixed(1)),
+        ratingCount: propertyRatings.length,
+      };
+    });
+    return response.json({ properties: enriched });
+  });
+
+  app.post("/api/properties/:id/rate", async (request, response) => {
+    const propertyId = Number(request.params.id);
+    const rating = Number(request.body.rating);
+    const name = typeof request.body.name === "string" ? request.body.name.trim() : "";
+    const review = typeof request.body.review === "string"
+      ? request.body.review.trim()
+      : "";
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 ||
+        !name || name.length > 100) {
+      return response.status(400).json({
+        error: "Enter your name and choose a rating from 1 to 5.",
+      });
+    }
+
+    const property = (await propertyStore.list()).find(
+      (item) => Number(item.id) === propertyId
+    );
+    if (!property) {
+      return response.status(404).json({ error: "Property not found." });
+    }
+
+    await ratingStore.create({
+      propertyId,
+      propertyTitle: property.title,
+      name,
+      rating,
+      review,
+      createdAt: new Date(),
+    });
+    const ratings = await ratingStore.forProperty(propertyId);
+    const average = ratings.reduce((sum, item) => sum + Number(item.rating), 0) /
+      ratings.length;
+    return response.status(201).json({
+      message: "Thank you for rating this property.",
+      ratingAverage: Number(average.toFixed(1)),
+      ratingCount: ratings.length,
+    });
   });
 
   app.post("/api/properties/:id/reserve", async (request, response) => {

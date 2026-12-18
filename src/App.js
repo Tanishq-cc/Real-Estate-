@@ -217,7 +217,10 @@ function Home() {
           <p className="auth-message auth-error" role="alert">{propertiesError}</p>
         ) : properties.length > 0 ? (
           <div className="property-grid">
-            {properties.map((property) => (
+            {[...properties]
+              .sort((a, b) => (b.ratingAverage || 0) - (a.ratingAverage || 0))
+              .slice(0, 3)
+              .map((property) => (
               <article className="property-card" key={property.id}>
                 <img src={property.image} alt={property.title} />
                 <div className="property-info">
@@ -230,6 +233,11 @@ function Home() {
                     🛁 {property.bathrooms} Bathrooms
                   </p>
                   <p>📐 {property.area} sq.ft.</p>
+                  {property.ratingCount > 0 && (
+                    <p className="home-property-rating">
+                      ★ {property.ratingAverage} ({property.ratingCount})
+                    </p>
+                  )}
                   <Link className="home-details-link" to={`/properties/${property.id}`}>
                     View Details
                   </Link>

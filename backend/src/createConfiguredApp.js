@@ -125,6 +125,20 @@ export async function createConfiguredApp() {
       });
     },
   };
+  const ratingStore = {
+    async create(rating) {
+      const db = userStore.database;
+      await db.collection("ratings").insertOne(rating);
+    },
+    async forProperty(propertyId) {
+      const db = userStore.database;
+      return db.collection("ratings").find({ propertyId }).sort({ createdAt: -1 }).toArray();
+    },
+    async all() {
+      const db = userStore.database;
+      return db.collection("ratings").find({}).toArray();
+    },
+  };
 
   return {
     app: createApp({
@@ -149,6 +163,7 @@ export async function createConfiguredApp() {
       },
       propertyStore,
       reservationStore,
+      ratingStore,
       hashPassword: (password) => bcrypt.hash(password, 12),
       comparePassword: (password, passwordHash) => bcrypt.compare(password, passwordHash),
       clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
