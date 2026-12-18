@@ -47,6 +47,9 @@ const app = createApp({
     findById(id) {
       return [...users.values()].find((user) => String(user.id) === String(id));
     },
+    listUsers() {
+      return [...users.values()].map(({ passwordHash, ...user }) => user);
+    },
     findPendingSignup(email) {
       return pendingSignups.get(email);
     },
@@ -259,6 +262,12 @@ test("keeps admin authentication separate from user login", async () => {
   const brokerList = await brokerListResponse.json();
   assert.ok(brokerList.brokers.some((broker) => broker.email === "broker@example.com"));
   assert.equal("passwordHash" in brokerList.brokers[0], false);
+
+  const userListResponse = await get("/api/admin/users", { Cookie: cookie });
+  assert.equal(userListResponse.status, 200);
+  const userList = await userListResponse.json();
+  assert.ok(userList.users.some((user) => user.email === "test@example.com"));
+  assert.equal(userList.users.some((user) => "passwordHash" in user), false);
 });
 
 test("logs in a broker with a dedicated broker account", async () => {
@@ -336,6 +345,8 @@ test("brokers can sign up, sign in, and appear in public profiles without passwo
     body: JSON.stringify({ id: reservations[0]._id, status: "reserved" }),
   });
   assert.equal(protectedResponse.status, 404);
+  const brokerUsersResponse = await get("/api/broker/users", { Cookie: cookie });
+  assert.equal(brokerUsersResponse.status, 404);
 });
 
 test("rejects repeated OTP requests during the resend cooldown", async () => {

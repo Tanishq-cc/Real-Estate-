@@ -57,7 +57,7 @@ function BrokerLogin() {
       <section className="broker-login-copy">
         <span><ShieldCheck size={26} /> Broker workspace</span>
         <h1>Manage your<br />property portfolio.</h1>
-        <p>Add listings, maintain your broker profile, and see EstateHub users.</p>
+        <p>Add listings, manage your broker profile, and follow up on reservation requests.</p>
       </section>
       <section className="broker-login-form-wrap">
         <form className="broker-login-form" onSubmit={submit}>

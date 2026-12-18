@@ -72,13 +72,11 @@ function Home() {
             <HomeIcon size={18} /> Home
           </Link>
           <Link to="/properties">Properties</Link>
-          <Link to="/login">Login</Link>
-          <Link to="/signup">Sign Up</Link>
           <Link className="broker-nav-link" to="/broker-login">
             <KeyRound size={17} /> Become A Broker
           </Link>
         </div>
-        <Link className="nav-button" to="/properties">Get Started</Link>
+        <Link className="nav-button" to="/login">Get Started</Link>
       </nav>
 
       {/* Hero Section */}

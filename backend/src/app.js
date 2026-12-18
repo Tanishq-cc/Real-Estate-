@@ -511,18 +511,6 @@ export function createApp({
     return next();
   }
 
-  app.get("/api/broker/users", requireBroker, async (request, response) => {
-    const reservations = await reservationStore.list();
-    const users = new Map();
-    reservations
-      .filter((reservation) => reservation.broker?.email === request.broker.email)
-      .forEach((reservation) => users.set(reservation.email, {
-        name: reservation.name,
-        email: reservation.email,
-      }));
-    return response.json({ users: [...users.values()] });
-  });
-
   app.post("/api/broker/properties", requireBroker, async (request, response) => {
     const property = request.body;
     if (!property.title || !property.location || !property.image ||
@@ -590,6 +578,10 @@ export function createApp({
 
   app.get("/api/admin/brokers", requireAdmin, async (_request, response) => {
     return response.json({ brokers: await brokerStore.list() });
+  });
+
+  app.get("/api/admin/users", requireAdmin, async (_request, response) => {
+    return response.json({ users: await userStore.listUsers() });
   });
 
   app.delete("/api/admin/reservations/:id", requireAdmin, async (request, response) => {

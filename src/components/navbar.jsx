@@ -12,13 +12,11 @@ function Navbar() {
         <Link to="/properties">Properties</Link>
         <Link to="/about">About</Link>
         <Link to="/contact">Contact</Link>
-        <Link to="/login">Login</Link>
-        <Link to="/signup">Sign Up</Link>
       </div>
 
-      <button className="nav-button">
+      <Link className="nav-button" to="/login">
         Get Started
-      </button>
+      </Link>
     </nav>
   );
 }

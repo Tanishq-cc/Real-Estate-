@@ -97,6 +97,7 @@ function Admin() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [reservations, setReservations] = useState([]);
   const [brokers, setBrokers] = useState([]);
+  const [users, setUsers] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -130,9 +131,18 @@ function Admin() {
         if (!brokerResponse.ok) {
           throw new Error(brokerResult.error || "Could not load broker profiles.");
         }
+        const userResponse = await fetch(
+          apiUrl("/api/admin/properties?action=users"),
+          { credentials: "include" }
+        );
+        const userResult = await userResponse.json();
+        if (!userResponse.ok) {
+          throw new Error(userResult.error || "Could not load user accounts.");
+        }
         if (active) {
           setReservations(reservationResult.reservations);
           setBrokers(brokerResult.brokers);
+          setUsers(userResult.users);
         }
       } catch (requestError) {
         if (active) {
@@ -493,6 +503,29 @@ function Admin() {
               <div className="admin-reservation-actions">
                 <a href={`mailto:${broker.email}`}>Email broker</a>
                 <a href={`tel:${broker.phone}`}>Call broker</a>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section className="admin-reservations admin-users">
+          <h2>Registered users ({users.length})</h2>
+          {users.length === 0 ? (
+            <p>No customer accounts registered yet.</p>
+          ) : users.map((user) => (
+            <article key={user._id?.toString() || user.email}>
+              <div>
+                <span>Customer account</span>
+                <h3>{user.name}</h3>
+                <p>{user.email}</p>
+                <small>
+                  Joined {user.createdAt
+                    ? new Date(user.createdAt).toLocaleDateString()
+                    : "date unavailable"}
+                </small>
+              </div>
+              <div className="admin-reservation-actions">
+                <a href={`mailto:${user.email}`}>Email user</a>
               </div>
             </article>
           ))}

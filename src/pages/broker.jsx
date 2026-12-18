@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, Home, LogOut, Save, Users } from "lucide-react";
+import { Building2, Home, LogOut, Save } from "lucide-react";
 import { apiUrl } from "../api";
 
 const emptyProperty = {
@@ -26,7 +26,6 @@ function Broker() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [properties, setProperties] = useState([]);
-  const [users, setUsers] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [form, setForm] = useState(emptyProperty);
   const [message, setMessage] = useState("");
@@ -43,24 +42,20 @@ function Broker() {
           return;
         }
         if (active) setProfile(meResult.user.broker);
-        const [propertyResponse, userResponse, reservationResponse] = await Promise.all([
+        const [propertyResponse, reservationResponse] = await Promise.all([
           fetch(apiUrl("/api/properties")),
-          fetch(apiUrl("/api/broker?action=users"), { credentials: "include" }),
           fetch(apiUrl("/api/broker?action=reservations"), { credentials: "include" }),
         ]);
-        const [propertyResult, userResult, reservationResult] = await Promise.all([
+        const [propertyResult, reservationResult] = await Promise.all([
           propertyResponse.json(),
-          userResponse.json(),
           reservationResponse.json(),
         ]);
         if (!propertyResponse.ok) throw new Error(propertyResult.error || "Could not load properties.");
-        if (!userResponse.ok) throw new Error(userResult.error || "Could not load users.");
         if (!reservationResponse.ok) {
           throw new Error(reservationResult.error || "Could not load reservations.");
         }
         if (active) {
           setProperties(propertyResult.properties.filter((item) => item.brokerEmail === meResult.user.email));
-          setUsers(userResult.users);
           setReservations(reservationResult.reservations);
         }
       } catch (requestError) {
@@ -197,15 +192,6 @@ function Broker() {
             <button type="submit"><Save size={18} /> Add property</button>
           </form>
           <div className="broker-side">
-            <section className="broker-users">
-              <h2><Users size={20} /> EstateHub users ({users.length})</h2>
-              {users.map((user) => (
-                <article key={user._id?.toString() || user.email}>
-                  <span>{user.name?.charAt(0).toUpperCase()}</span>
-                  <div><strong>{user.name}</strong><small>{user.email}</small></div>
-                </article>
-              ))}
-            </section>
             <section className="broker-properties">
               <h2><Building2 size={20} /> My properties ({properties.length})</h2>
               {properties.map((property) => (
