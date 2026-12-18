@@ -42,29 +42,26 @@ const emptyProperty = {
   brokerCompany: "",
 };
 
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read the selected photo."));
-    reader.readAsDataURL(file);
-  });
-}
-
 async function compressPhoto(file) {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Please select an image file.");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Please select a JPG, PNG, or WebP image.");
   }
   if (file.size > 10 * 1024 * 1024) {
     throw new Error("Please choose a photo smaller than 10 MB.");
   }
 
-  const source = await readFile(file);
   const image = await new Promise((resolve, reject) => {
     const element = new Image();
-    element.onload = () => resolve(element);
-    element.onerror = () => reject(new Error("Could not open the selected photo."));
-    element.src = source;
+    const objectUrl = URL.createObjectURL(file);
+    element.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(element);
+    };
+    element.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not open the selected photo."));
+    };
+    element.src = objectUrl;
   });
 
   const maxDimension = 1600;
@@ -75,18 +72,14 @@ async function compressPhoto(file) {
   const context = canvas.getContext("2d");
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-  return new Promise((resolve) => {
-    canvas.toBlob(
-      async (blob) => {
-        if (!blob) {
-          resolve(source);
-          return;
-        }
-        resolve(await readFile(blob));
-      },
-      "image/jpeg",
-      0.82
-    );
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error("Could not prepare the selected photo."));
+        return;
+      }
+      resolve(blob);
+    }, "image/jpeg", 0.82);
   });
 }
 
@@ -202,9 +195,20 @@ function Admin() {
     setError("");
     setUploadingImage(true);
     try {
-      const image = await compressPhoto(file);
-      setForm((current) => ({ ...current, image }));
-      setMessage("Photo ready to save.");
+      const compressedPhoto = await compressPhoto(file);
+      const uploadData = new FormData();
+      uploadData.append("image", compressedPhoto, "property.jpg");
+      const response = await fetch(apiUrl("/api/admin/images"), {
+        method: "POST",
+        credentials: "include",
+        body: uploadData,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Could not upload the photo.");
+      }
+      setForm((current) => ({ ...current, image: result.image }));
+      setMessage("Photo uploaded to Cloudinary.");
     } catch (uploadError) {
       setError(uploadError.message || "Could not upload the photo.");
     } finally {
@@ -464,7 +468,7 @@ function Admin() {
                     disabled={uploadingImage}
                     required={!form.image}
                   />
-                  <span>{uploadingImage ? "Preparing photo..." : "Choose JPG, PNG, or WebP"}</span>
+                  <span>{uploadingImage ? "Uploading photo..." : "Choose JPG, PNG, or WebP"}</span>
                 </label>
               )}
 

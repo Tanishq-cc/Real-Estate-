@@ -4,13 +4,35 @@ import cors from "cors";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import jwt from "jsonwebtoken";
+import multer from "multer";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_DELAY_MS = 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
+const MAX_PROPERTY_IMAGE_SIZE = 10 * 1024 * 1024;
 const SESSION_COOKIE = "estatehub_session";
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 const REMEMBERED_SESSION_DURATION_MS = 30 * SESSION_DURATION_MS;
+const propertyImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PROPERTY_IMAGE_SIZE, files: 1 },
+});
+
+function getImageMimeType(buffer) {
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return "image/png";
+  }
+  if (
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
 
 function hashOtp(otp, secret) {
   return createHmac("sha256", secret).update(otp).digest();
@@ -46,6 +68,7 @@ export function createApp({
   brokerStore,
   hashPassword,
   comparePassword,
+  uploadPropertyImage,
   clientOrigin = "http://localhost:3000",
   now = Date.now,
   makeOtp = () => String(randomInt(0, 1_000_000)).padStart(6, "0"),
@@ -503,6 +526,21 @@ export function createApp({
     }
   }
 
+  function receivePropertyImage(request, response, next) {
+    propertyImageUpload.single("image")(request, response, (error) => {
+      if (!error) {
+        return next();
+      }
+      const tooLarge = error instanceof multer.MulterError &&
+        error.code === "LIMIT_FILE_SIZE";
+      return response.status(tooLarge ? 413 : 400).json({
+        error: tooLarge
+          ? "Please choose an image smaller than 10 MB."
+          : "Could not process the uploaded image.",
+      });
+    });
+  }
+
   async function requireBroker(request, response, next) {
     const token = request.cookies[SESSION_COOKIE];
     if (!token) {
@@ -525,6 +563,44 @@ export function createApp({
     request.broker = broker;
     return next();
   }
+
+  app.post(
+    "/api/admin/images",
+    requireAdmin,
+    receivePropertyImage,
+    async (request, response) => {
+      if (!request.file) {
+        return response.status(400).json({ error: "Choose an image to upload." });
+      }
+      const detectedMimeType = getImageMimeType(request.file.buffer);
+      if (!detectedMimeType || detectedMimeType !== request.file.mimetype) {
+        return response.status(400).json({
+          error: "Upload a valid JPG, PNG, or WebP image.",
+        });
+      }
+      if (!uploadPropertyImage) {
+        return response.status(503).json({
+          error: "Image uploads are not configured on the server.",
+        });
+      }
+
+      try {
+        const uploaded = await uploadPropertyImage({
+          buffer: request.file.buffer,
+          mimetype: detectedMimeType,
+        });
+        if (typeof uploaded?.secure_url !== "string" || !uploaded.secure_url) {
+          throw new Error("Cloudinary did not return a secure image URL.");
+        }
+        return response.json({ image: uploaded.secure_url });
+      } catch (error) {
+        console.error("Could not upload property image to Cloudinary:", error.message);
+        return response.status(502).json({
+          error: "Image upload failed. Please try again.",
+        });
+      }
+    }
+  );
 
   app.post("/api/broker/properties", requireBroker, async (request, response) => {
     const property = request.body;

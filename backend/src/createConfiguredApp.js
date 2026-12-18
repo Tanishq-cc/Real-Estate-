@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { ObjectId } from "mongodb";
 import bcrypt from "bcryptjs";
+import { v2 as cloudinary } from "cloudinary";
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
 import { createApp } from "./app.js";
@@ -44,6 +45,50 @@ export function createPropertyStore(database) {
 }
 
 export async function createConfiguredApp() {
+  const cloudinaryEnvironment = [
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+  ];
+  const configuredCloudinaryVariables = cloudinaryEnvironment.filter(
+    (key) => process.env[key]
+  );
+  if (
+    configuredCloudinaryVariables.length > 0 &&
+    configuredCloudinaryVariables.length !== cloudinaryEnvironment.length
+  ) {
+    const missingCloudinaryVariables = cloudinaryEnvironment.filter(
+      (key) => !process.env[key]
+    );
+    throw new Error(
+      `Missing Cloudinary environment variables: ${missingCloudinaryVariables.join(", ")}`
+    );
+  }
+
+  if (configuredCloudinaryVariables.length) {
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+      secure: true,
+    });
+  }
+
+  const uploadPropertyImage = configuredCloudinaryVariables.length
+    ? ({ buffer }) => new Promise((resolve, reject) => {
+      cloudinary.uploader.upload_stream(
+        { folder: "Real Estate", resource_type: "image" },
+        (error, result) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        }
+      ).end(buffer);
+    })
+    : undefined;
+
   const requiredEnvironment = [
     "OTP_SECRET",
     "SESSION_SECRET",
@@ -180,6 +225,7 @@ export async function createConfiguredApp() {
       brokerStore,
       hashPassword: (password) => bcrypt.hash(password, 12),
       comparePassword: (password, passwordHash) => bcrypt.compare(password, passwordHash),
+      uploadPropertyImage,
       clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
     }),
     userStore,

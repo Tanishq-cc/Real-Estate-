@@ -9,11 +9,12 @@ The signup flow sends a six-digit email verification code and creates the accoun
 1. Install backend dependencies with `npm install --prefix backend`.
 2. Start MongoDB locally, or create a MongoDB Atlas cluster and database user.
 3. If you have not created `backend/.env`, copy `backend/.env.example` to it. Set `MONGODB_URI`; set `MONGODB_DATABASE` when the database name is not already in the URI.
-4. Set `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and independent random `OTP_SECRET` and `SESSION_SECRET` values of at least 32 characters. For Gmail, use a Google App Password, not your regular account password.
-5. Start the API with `npm run start:backend`.
-6. In another terminal, start the frontend with `npm start`.
+4. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` from your Cloudinary dashboard to enable property photo uploads. Keep the API secret on the backend; do not add it to frontend environment variables.
+5. Set `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and independent random `OTP_SECRET` and `SESSION_SECRET` values of at least 32 characters. For Gmail, use a Google App Password, not your regular account password.
+6. Start the API with `npm run start:backend`.
+7. In another terminal, start the frontend with `npm start`.
 
-The API defaults to `http://localhost:4000` in development. On Vercel, the API is served from the same origin; configure `MONGODB_URI`, `MONGODB_DATABASE`, `SMTP_*`, `OTP_SECRET`, and `SESSION_SECRET` as Vercel environment variables. Never commit `backend/.env`.
+The API defaults to `http://localhost:4000` in development. On Vercel, the API is served from the same origin; configure `MONGODB_URI`, `MONGODB_DATABASE`, `CLOUDINARY_*`, `SMTP_*`, `OTP_SECRET`, and `SESSION_SECRET` as Vercel environment variables. Never commit `backend/.env`.
 
 Run backend tests with `npm --prefix backend test`.
 

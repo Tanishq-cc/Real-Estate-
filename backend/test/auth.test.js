@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
+import jwt from "jsonwebtoken";
 import { createApp } from "../src/app.js";
 
 const users = new Map();
@@ -58,6 +59,7 @@ const propertyRatings = [
     createdAt: new Date("2026-01-02T00:00:00.000Z"),
   },
 ];
+const uploadedImages = [];
 const sentMessages = [];
 let currentTime = 1_000_000;
 
@@ -166,6 +168,10 @@ const app = createApp({
   },
   hashPassword: async (password) => `hashed:${password}`,
   comparePassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
+  uploadPropertyImage: async ({ buffer, mimetype }) => {
+    uploadedImages.push({ buffer, mimetype });
+    return { secure_url: "https://res.cloudinary.com/estatehub/image/upload/property.jpg" };
+  },
   now: () => currentTime,
   makeOtp: () => "123456",
 });
@@ -299,6 +305,39 @@ test("keeps admin authentication separate from user login", async () => {
   const ratingsResponse = await get("/api/admin/ratings", { Cookie: cookie });
   assert.equal(ratingsResponse.status, 200);
   assert.equal((await ratingsResponse.json()).ratings.length, 2);
+});
+
+test("uploads property images to Cloudinary only for authenticated admins", async () => {
+  const unauthenticatedResponse = await fetch(`${baseUrl}/api/admin/images`, {
+    method: "POST",
+  });
+  assert.equal(unauthenticatedResponse.status, 401);
+
+  const token = jwt.sign(
+    { email: "admin@example.com", role: "admin" },
+    "session-secret-with-more-than-thirty-two-characters",
+    { subject: "admin", issuer: "estatehub" }
+  );
+  const cookie = `estatehub_session=${token}`;
+  const formData = new FormData();
+  formData.append(
+    "image",
+    new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" }),
+    "property.jpg"
+  );
+  const response = await fetch(`${baseUrl}/api/admin/images`, {
+    method: "POST",
+    headers: { Cookie: cookie },
+    body: formData,
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(
+    (await response.json()).image,
+    "https://res.cloudinary.com/estatehub/image/upload/property.jpg"
+  );
+  assert.equal(uploadedImages.at(-1).mimetype, "image/jpeg");
+  assert.deepEqual(uploadedImages.at(-1).buffer, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
 });
 
 test("logs in a broker with a dedicated broker account", async () => {
