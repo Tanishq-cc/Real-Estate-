@@ -8,6 +8,41 @@ import { createUserStore } from "./userStore.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
 
+export function createPropertyStore(database) {
+  return {
+    async list() {
+      return database.collection("properties").find({}).sort({ id: 1 }).toArray();
+    },
+    async save(property) {
+      const propertyData = { ...property };
+      delete propertyData._id;
+      await database.collection("properties").updateOne(
+        { id: property.id },
+        { $set: propertyData },
+        { upsert: true }
+      );
+    },
+    async remove(id) {
+      await database.collection("properties").deleteOne({ id });
+    },
+    async incrementReservations(id) {
+      await database.collection("properties").updateOne(
+        { id },
+        { $inc: { reservationCount: 1 } }
+      );
+    },
+    async markReserved(id) {
+      await database.collection("properties").updateOne(
+        { id },
+        {
+          $inc: { reservationCount: 1 },
+          $set: { reservationStatus: "reserved" },
+        }
+      );
+    },
+  };
+}
+
 export async function createConfiguredApp() {
   const requiredEnvironment = [
     "OTP_SECRET",
@@ -62,41 +97,7 @@ export async function createConfiguredApp() {
     { email: 1 },
     { unique: true }
   );
-  const propertyStore = {
-    async list() {
-      const db = userStore.database;
-      return db.collection("properties").find({}).sort({ id: 1 }).toArray();
-    },
-    async save(property) {
-      const db = userStore.database;
-      await db.collection("properties").updateOne(
-        { id: property.id },
-        { $set: property },
-        { upsert: true }
-      );
-    },
-    async remove(id) {
-      const db = userStore.database;
-      await db.collection("properties").deleteOne({ id });
-    },
-    async incrementReservations(id) {
-      const db = userStore.database;
-      await db.collection("properties").updateOne(
-        { id },
-        { $inc: { reservationCount: 1 } }
-      );
-    },
-    async markReserved(id) {
-      const db = userStore.database;
-      await db.collection("properties").updateOne(
-        { id },
-        {
-          $inc: { reservationCount: 1 },
-          $set: { reservationStatus: "reserved" },
-        }
-      );
-    },
-  };
+  const propertyStore = createPropertyStore(userStore.database);
   const brokerStore = {
     async create(broker) {
       const db = userStore.database;
