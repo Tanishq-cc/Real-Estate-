@@ -358,6 +358,24 @@ test("logs in a broker with a dedicated broker account", async () => {
   const sessionResponse = await get("/api/auth/me", { Cookie: cookie });
   assert.equal(sessionResponse.status, 200);
   assert.equal((await sessionResponse.json()).user.broker.name, "Test Broker");
+
+  const photoData = new FormData();
+  photoData.append(
+    "image",
+    new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" }),
+    "property.jpg"
+  );
+  const imageResponse = await fetch(`${baseUrl}/api/broker?action=images`, {
+    method: "POST",
+    headers: { Cookie: cookie },
+    body: photoData,
+  });
+  assert.equal(imageResponse.status, 200);
+  assert.equal(
+    (await imageResponse.json()).image,
+    "https://res.cloudinary.com/estatehub/image/upload/property.jpg"
+  );
+
   const reservationsResponse = await get("/api/broker/reservations", {
     Cookie: cookie,
   });

@@ -21,6 +21,7 @@ const BROKER_ACTIONS = new Set([
   "profile",
   "ratings",
   "reservation-status",
+  "images",
 ]);
 const propertyImageUpload = multer({
   storage: multer.memoryStorage(),
@@ -588,43 +589,41 @@ export function createApp({
     return next();
   }
 
-  app.post(
-    "/api/admin/images",
-    requireAdmin,
-    receivePropertyImage,
-    async (request, response) => {
-      if (!request.file) {
-        return response.status(400).json({ error: "Choose an image to upload." });
-      }
-      const detectedMimeType = getImageMimeType(request.file.buffer);
-      if (!detectedMimeType || detectedMimeType !== request.file.mimetype) {
-        return response.status(400).json({
-          error: "Upload a valid JPG, PNG, or WebP image.",
-        });
-      }
-      if (!uploadPropertyImage) {
-        return response.status(503).json({
-          error: "Image uploads are not configured on the server.",
-        });
-      }
-
-      try {
-        const uploaded = await uploadPropertyImage({
-          buffer: request.file.buffer,
-          mimetype: detectedMimeType,
-        });
-        if (typeof uploaded?.secure_url !== "string" || !uploaded.secure_url) {
-          throw new Error("Cloudinary did not return a secure image URL.");
-        }
-        return response.json({ image: uploaded.secure_url });
-      } catch (error) {
-        console.error("Could not upload property image to Cloudinary:", error.message);
-        return response.status(502).json({
-          error: "Image upload failed. Please try again.",
-        });
-      }
+  async function handlePropertyImageUpload(request, response) {
+    if (!request.file) {
+      return response.status(400).json({ error: "Choose an image to upload." });
     }
-  );
+    const detectedMimeType = getImageMimeType(request.file.buffer);
+    if (!detectedMimeType || detectedMimeType !== request.file.mimetype) {
+      return response.status(400).json({
+        error: "Upload a valid JPG, PNG, or WebP image.",
+      });
+    }
+    if (!uploadPropertyImage) {
+      return response.status(503).json({
+        error: "Image uploads are not configured on the server.",
+      });
+    }
+
+    try {
+      const uploaded = await uploadPropertyImage({
+        buffer: request.file.buffer,
+        mimetype: detectedMimeType,
+      });
+      if (typeof uploaded?.secure_url !== "string" || !uploaded.secure_url) {
+        throw new Error("Cloudinary did not return a secure image URL.");
+      }
+      return response.json({ image: uploaded.secure_url });
+    } catch (error) {
+      console.error("Could not upload property image to Cloudinary:", error.message);
+      return response.status(502).json({
+        error: "Image upload failed. Please try again.",
+      });
+    }
+  }
+
+  app.post("/api/admin/images", requireAdmin, receivePropertyImage, handlePropertyImageUpload);
+  app.post("/api/broker/images", requireBroker, receivePropertyImage, handlePropertyImageUpload);
 
   app.post("/api/broker/properties", requireBroker, async (request, response) => {
     const property = request.body;

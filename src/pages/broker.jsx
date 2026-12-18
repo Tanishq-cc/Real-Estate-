@@ -32,6 +32,7 @@ function Broker() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [savingProperty, setSavingProperty] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
 
   useEffect(() => {
@@ -78,6 +79,41 @@ function Broker() {
   const updateField = (event) => {
     setSaveStatus("");
     setForm({ ...form, [event.target.name]: event.target.value });
+  };
+
+  const uploadPropertyPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    if (!file) return;
+
+    setError("");
+    setMessage("");
+    setUploadingImage(true);
+    try {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("Please choose a JPG, PNG, or WebP photo.");
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("Please choose a photo smaller than 10 MB.");
+      }
+
+      const formData = new FormData();
+      formData.append("image", file);
+      const response = await fetch(apiUrl("/api/broker?action=images"), {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not upload the photo.");
+      setForm((current) => ({ ...current, image: result.image }));
+      setMessage("Photo uploaded to Cloudinary.");
+    } catch (uploadError) {
+      setError(uploadError.message || "Could not upload the photo.");
+    } finally {
+      setUploadingImage(false);
+      input.value = "";
+    }
   };
 
   const saveProperty = async (event) => {
@@ -211,6 +247,16 @@ function Broker() {
               <label>Bathrooms<input name="bathrooms" type="number" value={form.bathrooms} onChange={updateField} required /></label>
               <label>Area<input name="area" type="number" value={form.area} onChange={updateField} required /></label>
             </div>
+            <label>
+              Upload photo to Cloudinary
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={uploadPropertyPhoto}
+                disabled={uploadingImage}
+              />
+              <small>{uploadingImage ? "Uploading photo..." : "JPG, PNG, or WebP; up to 10 MB."}</small>
+            </label>
             <label>Image URL<input name="image" type="url" value={form.image} onChange={updateField} required /></label>
             <div className="broker-form-row">
               <label>Year built<input name="yearBuilt" type="number" value={form.yearBuilt} onChange={updateField} /></label>
@@ -221,7 +267,7 @@ function Broker() {
               <label>Floor<input name="floor" value={form.floor} onChange={updateField} /></label>
             </div>
             <label>Amenities<input name="amenities" value={form.amenities} onChange={updateField} placeholder="Pool, Gym, Security" /></label>
-            <button type="submit" disabled={savingProperty}>
+            <button type="submit" disabled={savingProperty || uploadingImage}>
               <Save size={18} /> {savingProperty ? "Saving..." : "Add property"}
             </button>
             {saveStatus && <p className="panel-save-status" role="status">{saveStatus}</p>}
