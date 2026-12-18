@@ -53,19 +53,16 @@ export async function createConfiguredApp() {
   const configuredCloudinaryVariables = cloudinaryEnvironment.filter(
     (key) => process.env[key]
   );
-  if (
-    configuredCloudinaryVariables.length > 0 &&
-    configuredCloudinaryVariables.length !== cloudinaryEnvironment.length
-  ) {
-    const missingCloudinaryVariables = cloudinaryEnvironment.filter(
-      (key) => !process.env[key]
-    );
-    throw new Error(
-      `Missing Cloudinary environment variables: ${missingCloudinaryVariables.join(", ")}`
+  const cloudinaryConfigured =
+    configuredCloudinaryVariables.length === cloudinaryEnvironment.length;
+  if (configuredCloudinaryVariables.length > 0 && !cloudinaryConfigured) {
+    const missingCloudinaryVariables = cloudinaryEnvironment.filter((key) => !process.env[key]);
+    console.warn(
+      `Cloudinary image uploads are disabled; missing environment variables: ${missingCloudinaryVariables.join(", ")}`
     );
   }
 
-  if (configuredCloudinaryVariables.length) {
+  if (cloudinaryConfigured) {
     cloudinary.config({
       cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
       api_key: process.env.CLOUDINARY_API_KEY,
@@ -74,7 +71,7 @@ export async function createConfiguredApp() {
     });
   }
 
-  const uploadPropertyImage = configuredCloudinaryVariables.length
+  const uploadPropertyImage = cloudinaryConfigured
     ? ({ buffer }) => new Promise((resolve, reject) => {
       cloudinary.uploader.upload_stream(
         { folder: "Real Estate", resource_type: "image" },
